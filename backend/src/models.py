@@ -1,0 +1,11 @@
+from pydantic import BaseModel
+
+class NewAccountInfo(BaseModel):
+    username: str
+    email: str
+    password: str
+
+
+class LoginInfo(BaseModel):
+    username: str
+    password: str
