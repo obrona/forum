@@ -72,7 +72,7 @@ async def fetch_user_for_login(username: str, password: str) -> int | None:
     password_hash = password
     async with pool.connection() as conn:
         cur = await conn.execute(
-            'SELECT id FROM users WHERE username = %s AND AND password_hash = %S',
+            'SELECT id FROM users WHERE username = %s AND password_hash = %S',
             (username, password_hash)
         )
         row = await cur.fetchone()

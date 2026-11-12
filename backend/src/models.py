@@ -11,6 +11,6 @@ class LoginInfo(BaseModel):
     password: str
 
 class UpdateLoginInfo(BaseModel):
-    username: str
-    email: str
-    password: str
+    username: str | None = None
+    email: str | None = None
+    password: str | None = None

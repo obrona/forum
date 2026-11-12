@@ -41,7 +41,7 @@ async def get_current_user_from_token(creds: HTTPAuthorizationCredentials = Depe
 @app.post('/signup')
 async def signup(info: NewAccountInfo):
     try:
-        id = await db.create_user(info.username, info.email, info.password)
+        id = await db.create_user(info.username, info.email, utils.hash_password(info.password))
         token = utils.create_token(id)
 
         if not utils.verify_username(info.username):
@@ -77,7 +77,7 @@ async def signup(info: NewAccountInfo):
 # return token and user id.
 @app.post('/login')
 async def login(info: LoginInfo):
-    password_hash = info.password
+    password_hash = utils.hash_password(info.password)
     user_id = await db.fetch_user_for_login(info.username, password_hash)
     if user_id == None:
         raise HTTPException(
