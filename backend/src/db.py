@@ -62,6 +62,20 @@ async def update_user(id: int, username: str | None, email: str | None, password
         return None if row is None else row['id']
 
 
+async def fetch_user(user_id: int) -> dict | None:
+    async with pool.connection() as conn:
+        cur = await conn.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+        return await cur.fetchone()
 
-    
+
+async def fetch_user_for_login(username: str, password: str) -> int | None:
+    password_hash = password
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            'SELECT id FROM users WHERE username = %s AND AND password_hash = %S',
+            (username, password_hash)
+        )
+        row = await cur.fetchone()
+        return None if row is None else row['id']
+
 

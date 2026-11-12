@@ -14,7 +14,6 @@ async def clear_users():
 
 
 async def fetch_user(user_id: int) -> dict | None:
-    """Read a user straight from the table, bypassing the code under test."""
     async with db.pool.connection() as conn:
         cur = await conn.execute(
             "SELECT username, email, password_hash FROM users WHERE id = %s", (user_id,)

@@ -9,3 +9,8 @@ class NewAccountInfo(BaseModel):
 class LoginInfo(BaseModel):
     username: str
     password: str
+
+class UpdateLoginInfo(BaseModel):
+    username: str
+    email: str
+    password: str
