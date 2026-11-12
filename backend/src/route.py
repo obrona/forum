@@ -41,26 +41,10 @@ async def get_current_user_from_token(creds: HTTPAuthorizationCredentials = Depe
 @app.post('/signup')
 async def signup(info: NewAccountInfo):
     try:
+        utils.verify_info(info.username, info.email, info.password)
+        
         id = await db.create_user(info.username, info.email, utils.hash_password(info.password))
         token = utils.create_token(id)
-
-        if not utils.verify_username(info.username):
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, 
-                detail='Invalid username'
-            )
-
-        if not utils.verify_email(info.email):
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail='Invalid email'
-            )
-
-        if not utils.verify_password(info.password):
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail='Invalid password'
-            )
     
     except db.UserAlreadyExists:
         raise HTTPException(
@@ -81,34 +65,43 @@ async def login(info: LoginInfo):
     user_id = await db.fetch_user_for_login(info.username, password_hash)
     if user_id == None:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail='User not found'
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail='Invalid username or password'
         )
 
     token = utils.create_token(user_id)
     return {
-        'user_id': id,
+        'user_id': user_id,
         'token': token
     }
 
 
 @app.patch('/update-login-info')
 async def update_login_info(info: UpdateLoginInfo, user_id: int = Depends(get_current_user_from_token)):
-    id = await db.update_user(
-        user_id, 
-        info.username, 
-        info.email,
-        None if info.password is None else utils.hash_password(info.password)
-    )
-
-    if id is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail='User not found'
+    try:
+        utils.verify_info(info.username, info.email, info.password)
+        
+        id = await db.update_user(
+            user_id, 
+            info.username, 
+            info.email,
+            None if info.password is None else utils.hash_password(info.password)
         )
 
-    token = utils.create_token(user_id)
-    return {
-        'user_id': id,
-        'token': token
-    }
+        if id is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail='User not found'
+            )
+
+        token = utils.create_token(user_id)
+        return {
+            'user_id': id,
+            'token': token
+        }
+
+    except db.UserAlreadyExists:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail='Username or email already taken'
+        )

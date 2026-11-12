@@ -5,6 +5,7 @@ import os
 from email_validator import validate_email, EmailNotValidError
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError, InvalidHashError
+from fastapi import HTTPException, status
 
 JWT_SECRET_KEY = os.environ['JWT_SECRET_KEY']
 ALGORITHM = 'HS256'
@@ -31,12 +32,13 @@ def decode_token(token: str) -> tuple[int, dt.datetime]:
     return user_id, iat
 
 
-# argon2id with the library's recommended defaults. salt is generated per hash
-# and stored inside the hash string, so there's no separate salt column.
+# argon2id with a fixed salt, so the same password always gives the same hash
+# and the database can compare hashes directly at login.
 password_hasher = PasswordHasher(memory_cost=32, time_cost=1, parallelism=1)
+PASSWORD_SALT = b'forum-fixed-salt'
 
 def hash_password(password: str) -> str:
-    return password_hasher.hash(password)
+    return password_hasher.hash(password, salt=PASSWORD_SALT)
 
 
 # compare a plain password against a stored hash.
@@ -64,3 +66,23 @@ def verify_email(email: str) -> bool:
 # only req is 4 characters
 def verify_password(password: str) -> bool:
     return len(password) >= 4
+
+
+def verify_info(username: str | None, email: str | None, password: str | None):
+    if username != None and not verify_username(username):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, 
+            detail='Invalid username'
+        )
+
+    if email != None and not verify_email(email):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail='Invalid email'
+        )
+
+    if password != None and not verify_password(password):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail='Invalid password'
+        )

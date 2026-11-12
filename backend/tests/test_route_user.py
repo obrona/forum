@@ -91,3 +91,19 @@ async def test_update_login_partial(client: AsyncClient):
     assert user["username"] == "alice"
     assert user["email"] == "alice2@example.com"
     assert utils.check_password('secret', user['password_hash'])
+
+
+async def test_login_bad_credentials(client: AsyncClient):
+    res = await client.post("/signup", json={
+        "username": "alice",
+        "email": "alice@example.com",
+        "password": "secret",
+    })
+    assert res.status_code == 200
+
+    # wrong password and unknown user get the same response
+    for creds in ({"username": "alice", "password": "wrong"},
+                  {"username": "nobody", "password": "secret"}):
+        res = await client.post("/login", json=creds)
+        assert res.status_code == 401
+        assert res.json()["detail"] == "Invalid username or password"
