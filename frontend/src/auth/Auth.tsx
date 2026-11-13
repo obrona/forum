@@ -1,0 +1,20 @@
+import { createContext } from "react";
+import { useAuth } from "../hooks/useAuth";
+import { Outlet } from "react-router";
+
+export const AuthContext = createContext<ReturnType<typeof useAuth>>({
+  user: undefined,
+  loading: false,
+  signup: async () => {},
+  login: async () => {},
+});
+
+export function Auth() {
+  const authStuff = useAuth();
+
+  return (
+    <AuthContext value={authStuff}>
+      <Outlet />
+    </AuthContext>
+  )
+}
