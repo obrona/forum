@@ -43,8 +43,8 @@ async def signup(info: NewAccountInfo):
     try:
         utils.verify_info(info.username, info.email, info.password)
         
-        id = await db.create_user(info.username, info.email, utils.hash_password(info.password))
-        token = utils.create_token(id)
+        user = await db.create_user(info.username, info.email, utils.hash_password(info.password))
+        token = utils.create_token(user['id'])
     
     except db.UserAlreadyExists:
         raise HTTPException(
@@ -53,7 +53,7 @@ async def signup(info: NewAccountInfo):
         )
 
     return {
-        'user_id': id,
+        **user,
         'token': token
     }
 
@@ -62,18 +62,25 @@ async def signup(info: NewAccountInfo):
 @app.post('/login')
 async def login(info: LoginInfo):
     password_hash = utils.hash_password(info.password)
-    user_id = await db.fetch_user_for_login(info.username, password_hash)
-    if user_id == None:
+    user = await db.fetch_user_for_login(info.username, password_hash)
+    if user == None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail='Invalid username or password'
         )
 
-    token = utils.create_token(user_id)
+    token = utils.create_token(user['id'])
     return {
-        'user_id': user_id,
+        **user,
         'token': token
     }
+
+# gets the full user 
+@app.get('/refresh-token')
+async def refresh_token(user_id: int = Depends(get_current_user_from_token)):
+    data = await db.fetch_user(user_id)
+    data.pop('password_hash', None)
+    return data
 
 
 @app.patch('/update-login-info')
@@ -81,14 +88,14 @@ async def update_login_info(info: UpdateLoginInfo, user_id: int = Depends(get_cu
     try:
         utils.verify_info(info.username, info.email, info.password)
         
-        id = await db.update_user(
+        user = await db.update_user(
             user_id, 
             info.username, 
             info.email,
             None if info.password is None else utils.hash_password(info.password)
         )
 
-        if id is None:
+        if user is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail='User not found'
@@ -96,7 +103,7 @@ async def update_login_info(info: UpdateLoginInfo, user_id: int = Depends(get_cu
 
         token = utils.create_token(user_id)
         return {
-            'user_id': id,
+            **user,
             'token': token
         }
 

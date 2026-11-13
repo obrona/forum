@@ -86,3 +86,4 @@ def verify_info(username: str | None, email: str | None, password: str | None):
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail='Invalid password'
         )
+    

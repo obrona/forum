@@ -23,11 +23,11 @@ class UserAlreadyExists(Exception):
 
 
 # returns user id.
-async def create_user(username: str, email: str, password_hash: str) -> int:
+async def create_user(username: str, email: str, password_hash: str) -> dict:
     async with pool.connection() as conn:
         try:
             cur = await conn.execute(
-                "INSERT INTO users (username, email, password_hash) VALUES (%s, %s, %s) RETURNING id",
+                "INSERT INTO users (username, email, password_hash) VALUES (%s, %s, %s) RETURNING id, username, email",
                 (username, email, password_hash)
             )
         
@@ -35,11 +35,11 @@ async def create_user(username: str, email: str, password_hash: str) -> int:
             raise UserAlreadyExists() from e
 
         row = await cur.fetchone()
-        return row['id']
+        return row
 
 
 # returns the user id or None if the user does not exist
-async def update_user(id: int, username: str | None, email: str | None, password_hash: str | None) -> int | None:
+async def update_user(id: int, username: str | None, email: str | None, password_hash: str | None) -> dict:
     async with pool.connection() as conn:
         try:
             cur = await conn.execute(
@@ -50,7 +50,7 @@ async def update_user(id: int, username: str | None, email: str | None, password
                     password_hash = COALESCE(%s, password_hash),
                     updated_at    = now()
                 WHERE id = %s
-                RETURNING id
+                RETURNING id, username, email
                 """,
                 (username, email, password_hash, id)
             )
@@ -59,23 +59,23 @@ async def update_user(id: int, username: str | None, email: str | None, password
             raise UserAlreadyExists() from e
         
         row = await cur.fetchone()
-        return None if row is None else row['id']
+        return row
 
 
 async def fetch_user(user_id: int) -> dict | None:
     async with pool.connection() as conn:
-        cur = await conn.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+        cur = await conn.execute("SELECT id, username, email, updated_at FROM users WHERE id = %s", (user_id,))
         return await cur.fetchone()
 
 
-async def fetch_user_for_login(username: str, password: str) -> int | None:
+async def fetch_user_for_login(username: str, password: str) -> dict | None:
     password_hash = password
     async with pool.connection() as conn:
         cur = await conn.execute(
-            'SELECT id FROM users WHERE username = %s AND password_hash = %s',
+            'SELECT id, username, email FROM users WHERE username = %s AND password_hash = %s',
             (username, password_hash)
         )
         row = await cur.fetchone()
-        return None if row is None else row['id']
+        return row
 
 
