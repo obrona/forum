@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { toast } from "react-toastify";
+import { toast } from "sonner";
 import { api, getErrorMessage } from "./api";
 import { useNavigate } from "react-router";
 

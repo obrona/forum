@@ -5,7 +5,7 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { Auth } from './auth/Auth'
 import { ProtectedLayer } from './auth/ProtectedLayer'
 import { Login } from './Login/Login'
-import { ToastContainer } from 'react-toastify'
+import { Toaster } from './components/ui/sonner'
  
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -20,6 +20,6 @@ createRoot(document.getElementById('root')!).render(
         </Route>
       </Routes>
     </BrowserRouter>
-    <ToastContainer position="top-right" autoClose={3000} />
+    <Toaster position='top-right' />
   </StrictMode>,
 )

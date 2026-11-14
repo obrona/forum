@@ -116,8 +116,6 @@ async def get_posts(page: int) -> dict:
 async def create_post(topic_id: int, user_id: int, content: str) -> int:
     async with pool.connection() as conn:
         # pool.connection() already runs this block in one transaction.
-        # The lock stops concurrent inserts, so the count includes exactly
-        # the posts up to and including ours.
         await conn.execute('LOCK TABLE posts IN SHARE ROW EXCLUSIVE MODE')
         await conn.execute(
             'INSERT INTO posts (topic_id, user_id, content) VALUES (%s, %s, %s)',
