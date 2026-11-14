@@ -1,18 +1,18 @@
 import { Card, CardDescription, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { useState } from "react"
+import { useContext, useState } from "react"
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { useAuth } from "@/hooks/useAuth";
+import { AuthContext } from "@/auth/Auth";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router";
 
 interface LoginPageParams {
   handleSubmit(username: string, password: string): Promise<boolean>;
-  toggle(): void;
+  toggle(state: string): void;
 }
 
-export function LoginPage({ handleSubmit, toggle }: LoginPageParams) {
+function LoginPage({ handleSubmit, toggle }: LoginPageParams) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const navigate = useNavigate();
@@ -50,6 +50,7 @@ export function LoginPage({ handleSubmit, toggle }: LoginPageParams) {
               className='ml-auto hover:underline cursor-pointer'
               onClick={e => {
                 e.preventDefault();
+                toggle('reset');
               }}
             >
               Forgot password?
@@ -62,7 +63,7 @@ export function LoginPage({ handleSubmit, toggle }: LoginPageParams) {
           />
 
           <Button className='mt-4' onClick={login}>Login</Button>
-          <Button className='mt-2' variant='outline' onClick={toggle}>Sign Up</Button>
+          <Button className='mt-2' variant='outline' onClick={() => toggle('signup')}>Sign Up</Button>
         </CardContent>
       </Card>
     </div>
@@ -72,10 +73,10 @@ export function LoginPage({ handleSubmit, toggle }: LoginPageParams) {
 
 interface SignUpPageParams {
   handleSubmit(username: string, email: string, password: string): Promise<boolean>;
-  toggle(): void;
+  toggle(state: string): void;
 }
 
-export function SignUpPage({ handleSubmit, toggle }: SignUpPageParams) {
+function SignUpPage({ handleSubmit, toggle }: SignUpPageParams) {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -121,8 +122,36 @@ export function SignUpPage({ handleSubmit, toggle }: SignUpPageParams) {
             onChange={e => setPassword(e.target.value)}
           />
 
-          <Button className='mt-4' onClick={() => handleSubmit(username, email, password)}>Sign Up</Button>
-          <Button className='mt-2' variant='outline' onClick={toggle}>Login</Button>
+          <Button className='mt-4' onClick={signup}>Sign Up</Button>
+          <Button className='mt-2' variant='outline' onClick={() => toggle('login')}>Login</Button>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+interface ResetPasswordPageParams {
+  toggle(state: string): void;
+}
+
+function ResetPasswordPage({ toggle }: ResetPasswordPageParams) {
+  const [email, setEmail] = useState('');
+  return (
+    <div className="min-h-screen min-w-screen flex justify-center items-center">
+      <Card className='w-full max-w-sm'>
+        <CardHeader>
+          <CardTitle>Reset password</CardTitle>
+          <CardDescription>Enter your email to reset your password</CardDescription>
+        </CardHeader>
+        <CardContent className='flex flex-col'>
+          <Label className='mb-1'>Email</Label>
+          <Input  
+            type='email'
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+          />
+          <Button className='mt-4' variant='destructive'>Reset</Button>
+          <Button className='mt-2' variant='outline' onClick={() => toggle('login')}>Login</Button>
         </CardContent>
       </Card>
     </div>
@@ -132,19 +161,13 @@ export function SignUpPage({ handleSubmit, toggle }: SignUpPageParams) {
 
 export function Login() {
   const [state, setState] = useState('login');
-  const auth = useAuth();
+  const auth = useContext(AuthContext);
 
-  async function toggle() {
-    if (state === 'login') {
-      setState('signup');
-    } else {
-      setState('login');
-    }
-  }
-
-  if (state == 'login') {
-    return <LoginPage toggle={toggle} handleSubmit={auth.login} />
-  } else {
-    return <SignUpPage toggle={toggle} handleSubmit={auth.signup} />
+  if (state === 'login') {
+    return <LoginPage toggle={setState} handleSubmit={auth.login} />
+  } else if (state === 'signup') {
+    return <SignUpPage toggle={setState} handleSubmit={auth.signup} />
+  } else if (state === 'reset') {
+    return <ResetPasswordPage toggle={setState} />
   }
 }

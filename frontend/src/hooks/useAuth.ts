@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { api, getErrorMessage } from "./api";
+import { useNavigate } from "react-router";
 
 interface User {
   id: number;
@@ -16,6 +17,7 @@ export function useAuth() {
   const [loading, setLoading] = useState<boolean>(true);
   const [token, setToken] = useState<string>('');
   const [user, setUser] = useState<User>();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const token = localStorage.getItem('forum');
@@ -33,6 +35,7 @@ export function useAuth() {
       }
     }).then(resp => {
       setUser(resp.data);
+      navigate('/main');
     }).catch(
       err => toast.error(getErrorMessage(err))
     ).finally(

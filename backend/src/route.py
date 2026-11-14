@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, status, Depends
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import db
 import utils
@@ -15,8 +16,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
-bearer = HTTPBearer()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=['*'],
+    allow_methods=['*'],
+    allow_headers=['*'],
+)
 
+bearer = HTTPBearer()
 async def get_current_user_from_token(creds: HTTPAuthorizationCredentials = Depends(bearer)):
     try:
         user_id, iat = utils.decode_token(creds.credentials)
@@ -79,7 +86,6 @@ async def login(info: LoginInfo):
 @app.get('/refresh-token')
 async def refresh_token(user_id: int = Depends(get_current_user_from_token)):
     data = await db.fetch_user(user_id)
-    data.pop('password_hash', None)
     return data
 
 
