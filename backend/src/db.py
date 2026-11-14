@@ -77,7 +77,7 @@ async def fetch_user_for_login(username: str, password_hash: str) -> dict | None
         return await cur.fetchone()
 
 
-async def get_all_topics() -> list[str]:
+async def get_all_topics() -> list[dict]:
     async with pool.connection() as conn:
         cur = await conn.execute(
             'SELECT content from topics'
@@ -91,7 +91,8 @@ async def get_posts(page: int) -> dict:
     async with pool.connection() as conn:
         cur = await conn.execute('SELECT COUNT(*) as n from posts')
         total_posts = (await cur.fetchone())['n']
-        total_pages = math.ceil(total_posts / POSTS_PER_PAGE)
+        # at least 1 page so an empty table doesn't produce a negative OFFSET
+        total_pages = max(1, math.ceil(total_posts / POSTS_PER_PAGE))
         page = min(max(page, 1), total_pages)
 
         cur = await conn.execute(
@@ -114,22 +115,17 @@ async def get_posts(page: int) -> dict:
 # returns what page you are on, which is also the max number of pages.
 async def create_post(topic_id: int, user_id: int, content: str) -> int:
     async with pool.connection() as conn:
-        cur = await conn.execute(
-            '''
-            BEGIN;
+        # pool.connection() already runs this block in one transaction.
+        # The lock stops concurrent inserts, so the count includes exactly
+        # the posts up to and including ours.
+        await conn.execute('LOCK TABLE posts IN SHARE ROW EXCLUSIVE MODE')
+        await conn.execute(
+            'INSERT INTO posts (topic_id, user_id, content) VALUES (%s, %s, %s)',
+            (topic_id, user_id, content)
+        )
+        cur = await conn.execute('SELECT COUNT(*) as n FROM posts')
 
-            LOCK TABLE posts IN SHARE ROW EXCLUSIVE MODE;
-
-            INSERT INTO posts (topic_id, user_id, content)
-            VALUES (%s, %s, %s);
-
-            SELECT COUNT(*) as n FROM posts;
-
-            COMMIT;
-            '''
-        ) 
-
-        my_cnt = (await cur)['n']
+        my_cnt = (await cur.fetchone())['n']
         my_page = math.ceil(my_cnt / POSTS_PER_PAGE)
         return my_page
 
@@ -139,7 +135,7 @@ async def update_post(post_id: int, user_id: int, content: str) -> dict:
         cur = await conn.execute(
             '''
             UPDATE posts SET
-                content = %s
+                content = %s,
                 updated_at = now()
             WHERE id = %s AND user_id = %s
             RETURNING id, content, updated_at
@@ -158,10 +154,10 @@ async def get_post_page(post_id: int) -> int:
             FROM posts
             WHERE id <= %s
             ''',
-            (post_id)
+            (post_id,)
         )
 
-        cnt = await cur.fetchone()['n']
+        cnt = (await cur.fetchone())['n']
         page = math.ceil(cnt / POSTS_PER_PAGE)
         return page
 

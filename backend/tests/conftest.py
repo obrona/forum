@@ -14,7 +14,7 @@ import db
 
 async def clear_users() -> None:
     async with db.pool.connection() as conn:
-        await conn.execute("TRUNCATE users RESTART IDENTITY")
+        await conn.execute("TRUNCATE users, topics, posts RESTART IDENTITY CASCADE")
 
 
 # beforeAll / afterAll for the whole test run.
