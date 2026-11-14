@@ -4,6 +4,8 @@ from psycopg.errors import UniqueViolation
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
+import math
+
 DATABASE_URL = os.environ["DATABASE_URL"]
 
 # open=False: the pool is opened in the FastAPI lifespan, not at import time.
@@ -34,8 +36,7 @@ async def create_user(username: str, email: str, password_hash: str) -> dict:
         except UniqueViolation as e:
             raise UserAlreadyExists() from e
 
-        row = await cur.fetchone()
-        return row
+        return await cur.fetchone()
 
 
 # returns the user id or None if the user does not exist
@@ -58,8 +59,7 @@ async def update_user(id: int, username: str | None, email: str | None, password
         except UniqueViolation as e:
             raise UserAlreadyExists() from e
         
-        row = await cur.fetchone()
-        return row
+        return await cur.fetchone()
 
 
 async def fetch_user(user_id: int) -> dict | None:
@@ -68,14 +68,110 @@ async def fetch_user(user_id: int) -> dict | None:
         return await cur.fetchone()
 
 
-async def fetch_user_for_login(username: str, password: str) -> dict | None:
-    password_hash = password
+async def fetch_user_for_login(username: str, password_hash: str) -> dict | None:
     async with pool.connection() as conn:
         cur = await conn.execute(
             'SELECT id, username, email FROM users WHERE username = %s AND password_hash = %s',
             (username, password_hash)
         )
-        row = await cur.fetchone()
-        return row
+        return await cur.fetchone()
+
+
+async def get_all_topics() -> list[str]:
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            'SELECT content from topics'
+        )
+        return await cur.fetchall()
+
+
+POSTS_PER_PAGE = 10
+
+async def get_posts(page: int) -> dict:
+    async with pool.connection() as conn:
+        cur = await conn.execute('SELECT COUNT(*) as n from posts')
+        total_posts = (await cur.fetchone())['n']
+        total_pages = math.ceil(total_posts / POSTS_PER_PAGE)
+        page = min(max(page, 1), total_pages)
+
+        cur = await conn.execute(
+            '''
+            SELECT id, content, user_id, updated_at
+            FROM posts
+            ORDER BY id ASC
+            LIMIT %s OFFSET %s
+            ''',
+            (POSTS_PER_PAGE, (page - 1) * POSTS_PER_PAGE)
+        )
+
+        return {
+            'page': page,
+            'total_pages': total_pages,
+            'posts': await cur.fetchall()
+        }
+
+
+# returns what page you are on, which is also the max number of pages.
+async def create_post(topic_id: int, user_id: int, content: str) -> int:
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            '''
+            BEGIN;
+
+            LOCK TABLE posts IN SHARE ROW EXCLUSIVE MODE;
+
+            INSERT INTO posts (topic_id, user_id, content)
+            VALUES (%s, %s, %s);
+
+            SELECT COUNT(*) as n FROM posts;
+
+            COMMIT;
+            '''
+        ) 
+
+        my_cnt = (await cur)['n']
+        my_page = math.ceil(my_cnt / POSTS_PER_PAGE)
+        return my_page
+
+
+async def update_post(post_id: int, user_id: int, content: str) -> dict:
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            '''
+            UPDATE posts SET
+                content = %s
+                updated_at = now()
+            WHERE id = %s AND user_id = %s
+            RETURNING id, content, updated_at
+            ''',
+            (content, post_id, user_id)
+        )
+
+        return await cur.fetchone()
+
+
+async def get_post_page(post_id: int) -> int:
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            '''
+            SELECT COUNT(*) as n 
+            FROM posts
+            WHERE id <= %s
+            ''',
+            (post_id)
+        )
+
+        cnt = await cur.fetchone()['n']
+        page = math.ceil(cnt / POSTS_PER_PAGE)
+        return page
+
+
+
+
+
+
+
+
+
 
 
