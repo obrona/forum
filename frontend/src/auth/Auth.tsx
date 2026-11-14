@@ -5,8 +5,8 @@ import { Outlet } from "react-router";
 export const AuthContext = createContext<ReturnType<typeof useAuth>>({
   user: undefined,
   loading: false,
-  signup: async () => {},
-  login: async () => {},
+  signup: async () => true,
+  login: async () => true,
 });
 
 export function Auth() {

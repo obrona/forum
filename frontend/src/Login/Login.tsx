@@ -3,10 +3,32 @@ import { Button } from "@/components/ui/button"
 import { useState } from "react"
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { useAuth } from "@/hooks/useAuth";
+import { toast } from "react-toastify";
+import { useNavigate } from "react-router";
 
-export function LoginPage() {
+interface LoginPageParams {
+  handleSubmit(username: string, password: string): Promise<boolean>;
+  toggle(): void;
+}
+
+export function LoginPage({ handleSubmit, toggle }: LoginPageParams) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const navigate = useNavigate();
+
+  async function login() {
+    if (!username || !password) {
+      toast.error('username or password is missing!');
+      return;
+    }
+
+    const res = await handleSubmit(username, password);
+    if (!res) return;
+    navigate('/main');
+    
+  }
+
   return (
     <div className='min-h-screen min-w-screen flex justify-center items-center'>
       <Card className='w-full max-w-sm'>
@@ -21,18 +43,108 @@ export function LoginPage() {
             value={username} 
             onChange={e => setUsername(e.target.value)} 
           />
-    
-          <Label className="mt-4 mb-1">Password</Label>
+
+          <div className="mt-4 mb-1 flex items-center">
+            <Label>Password</Label>
+            <a 
+              className='ml-auto hover:underline cursor-pointer'
+              onClick={e => {
+                e.preventDefault();
+              }}
+            >
+              Forgot password?
+            </a>
+          </div>
           <Input 
             type='password'
             value={password}
             onChange={e => setPassword(e.target.value)}
           />
 
-          <Button className='mt-4'>Login</Button>
-          <Button className='mt-2' variant='outline'>Sign Up</Button>
+          <Button className='mt-4' onClick={login}>Login</Button>
+          <Button className='mt-2' variant='outline' onClick={toggle}>Sign Up</Button>
         </CardContent>
       </Card>
     </div>
   )
+}
+
+
+interface SignUpPageParams {
+  handleSubmit(username: string, email: string, password: string): Promise<boolean>;
+  toggle(): void;
+}
+
+export function SignUpPage({ handleSubmit, toggle }: SignUpPageParams) {
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const navigate = useNavigate();
+
+  async function signup() {
+    if (!username || !email || ! password) {
+      toast.error('username or email or password is missing!');
+      return;
+    }
+
+    const res = await handleSubmit(username, email, password);
+    if (!res) return;
+    navigate('/main');
+  }
+
+  return (
+    <div className='min-h-screen min-w-screen flex justify-center items-center'>
+      <Card className='w-full max-w-sm'>
+        <CardHeader>
+          <CardTitle>Create a new account</CardTitle>
+          <CardDescription>Enter your username, email and password to create an account</CardDescription>
+        </CardHeader>
+        <CardContent className='flex flex-col'>
+          <Label className='mb-1'>Username</Label>
+          <Input
+            type='string' 
+            value={username} 
+            onChange={e => setUsername(e.target.value)} 
+          />
+    
+          <Label className="mt-4 mb-1">Email</Label>
+          <Input 
+            type='email'
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+          />
+
+          <Label className='mt-4 mb-1'>Password</Label>
+          <Input
+            type='password'
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+          />
+
+          <Button className='mt-4' onClick={() => handleSubmit(username, email, password)}>Sign Up</Button>
+          <Button className='mt-2' variant='outline' onClick={toggle}>Login</Button>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+
+export function Login() {
+  const [state, setState] = useState('login');
+  const auth = useAuth();
+
+  async function toggle() {
+    if (state === 'login') {
+      setState('signup');
+    } else {
+      setState('login');
+    }
+  }
+
+  if (state == 'login') {
+    return <LoginPage toggle={toggle} handleSubmit={auth.login} />
+  } else {
+    return <SignUpPage toggle={toggle} handleSubmit={auth.signup} />
+  }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { toast } from "react-toastify";
+import { api, getErrorMessage } from "./api";
 
 interface User {
   id: number;
@@ -32,11 +33,15 @@ export function useAuth() {
       }
     }).then(resp => {
       setUser(resp.data);
-    }).finally(() => setLoading(false));
+    }).catch(
+      err => toast.error(getErrorMessage(err))
+    ).finally(
+      () => setLoading(false)
+    );
     
   }, []);
 
-  async function signup(username: string, email: string, password: string) {
+  async function signup(username: string, email: string, password: string): Promise<boolean> {
     try {
       const resp = await api.post<UserAndToken>('/signup', {
         username,
@@ -47,12 +52,14 @@ export function useAuth() {
       setUser(user);
       setToken(token);
       localStorage.setItem('forum', token);
+      return true;
     } catch (err) {
-      console.log(err);
+      toast.error(getErrorMessage(err));
+      return false;
     }
   }
 
-  async function login(username: string, password: string) {
+  async function login(username: string, password: string): Promise<boolean> {
     try {
       const resp = await api.post<UserAndToken>('/login', {
         username, 
@@ -62,8 +69,10 @@ export function useAuth() {
       setUser(user);
       setToken(token);
       localStorage.setItem('forum', token);
+      return true;
     } catch (err) {
-      console.log(err);
+      toast.error(getErrorMessage(err));
+      return false;
     }
   }
 
