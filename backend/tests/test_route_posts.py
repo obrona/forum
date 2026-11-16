@@ -1,0 +1,95 @@
+from collections.abc import AsyncIterator
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+import db
+from route import app
+
+
+@pytest.fixture
+async def client() -> AsyncIterator[AsyncClient]:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        yield c
+
+
+# signs up alice and makes a topic; returns (auth headers, topic id)
+async def setup(client: AsyncClient) -> tuple[dict, int]:
+    res = await client.post("/signup", json={
+        "username": "alice",
+        "email": "alice@example.com",
+        "password": "secret",
+    })
+    assert res.status_code == 200
+    headers = {"Authorization": f"Bearer {res.json()['token']}"}
+
+    async with db.pool.connection() as conn:
+        cur = await conn.execute("INSERT INTO topics (content) VALUES ('general') RETURNING id")
+        topic_id = (await cur.fetchone())["id"]
+    return headers, topic_id
+
+
+async def test_create_and_get_posts(client: AsyncClient):
+    headers, topic_id = await setup(client)
+
+    res = await client.post("/posts", headers=headers, json={"topic_id": topic_id, "content": "hello"})
+    assert res.status_code == 200
+    assert res.json() == 1  # lands on page 1
+
+    # no page param -> last page
+    res = await client.get(f"/posts/{topic_id}")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["page"] == 1
+    assert body["total_pages"] == 1
+    assert [(p["content"], p["username"]) for p in body["posts"]] == [("hello", "alice")]
+
+    res = await client.get(f"/posts/{topic_id}", params={"page": 1})
+    assert res.status_code == 200
+    assert res.json()["posts"][0]["content"] == "hello"
+
+
+async def test_update_post(client: AsyncClient):
+    headers, topic_id = await setup(client)
+    await client.post("/posts", headers=headers, json={"topic_id": topic_id, "content": "hello"})
+    post_id = (await client.get(f"/posts/{topic_id}")).json()["posts"][0]["id"]
+
+    res = await client.patch("/posts", headers=headers, json={"post_id": post_id, "content": "edited"})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["id"] == post_id
+    assert body["content"] == "edited"
+    assert "updated_at" in body
+
+    posts = (await db.get_posts(topic_id))["posts"]
+    assert posts[0]["content"] == "edited"
+
+
+async def test_update_post_not_found(client: AsyncClient):
+    headers, topic_id = await setup(client)
+    await client.post("/posts", headers=headers, json={"topic_id": topic_id, "content": "hello"})
+    post_id = (await client.get(f"/posts/{topic_id}")).json()["posts"][0]["id"]
+
+    # post that doesn't exist
+    res = await client.patch("/posts", headers=headers, json={"post_id": post_id + 1, "content": "edited"})
+    assert res.status_code == 404
+
+    # someone else's post
+    res = await client.post("/signup", json={
+        "username": "bobby",
+        "email": "bob@example.com",
+        "password": "secret",
+    })
+    assert res.status_code == 200
+    bob_headers = {"Authorization": f"Bearer {res.json()['token']}"}
+    res = await client.patch("/posts", headers=bob_headers, json={"post_id": post_id, "content": "hacked"})
+    assert res.status_code == 404
+
+    posts = (await db.get_posts(topic_id))["posts"]
+    assert posts[0]["content"] == "hello"
+
+
+async def test_create_post_requires_auth(client: AsyncClient):
+    _, topic_id = await setup(client)
+    res = await client.post("/posts", json={"topic_id": topic_id, "content": "hello"})
+    assert res.status_code in (401, 403)

@@ -14,3 +14,13 @@ class UpdateLoginInfo(BaseModel):
     username: str | None = None
     email: str | None = None
     password: str | None = None
+
+
+class CreatePostInfo(BaseModel):
+    content: str
+    topic_id: int
+
+
+class UpdatePostInfo(BaseModel):
+    post_id: int
+    content: str

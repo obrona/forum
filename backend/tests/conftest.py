@@ -12,7 +12,7 @@ os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-at-least-32-bytes-long"
 import db
 
 
-async def clear_users() -> None:
+async def clear_db() -> None:
     async with db.pool.connection() as conn:
         await conn.execute("TRUNCATE users, topics, posts RESTART IDENTITY CASCADE")
 
@@ -24,11 +24,11 @@ async def clear_users() -> None:
 async def database() -> AsyncIterator[None]:
     await db.pool.open()
     yield
-    await clear_users()
+    await clear_db()
     await db.pool.close()
 
 
 # beforeEach: runs before every test.
 @pytest.fixture(autouse=True)
-async def clean_users() -> None:
-    await clear_users()
+async def clean_db() -> None:
+    await clear_db()

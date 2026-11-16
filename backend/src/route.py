@@ -46,7 +46,7 @@ async def get_current_user_from_token(creds: HTTPAuthorizationCredentials = Depe
 
 
 @app.post('/signup')
-async def signup(info: NewAccountInfo):
+async def signup(info: NewAccountInfo) -> dict:
     try:
         utils.verify_info(info.username, info.email, info.password)
         
@@ -67,7 +67,7 @@ async def signup(info: NewAccountInfo):
 
 # return token and user id.
 @app.post('/login')
-async def login(info: LoginInfo):
+async def login(info: LoginInfo) -> dict:
     password_hash = utils.hash_password(info.password)
     user = await db.fetch_user_for_login(info.username, password_hash)
     if user == None:
@@ -90,7 +90,7 @@ async def refresh_token(user_id: int = Depends(get_current_user_from_token)):
 
 
 @app.patch('/update-login-info')
-async def update_login_info(info: UpdateLoginInfo, user_id: int = Depends(get_current_user_from_token)):
+async def update_login_info(info: UpdateLoginInfo, user_id: int = Depends(get_current_user_from_token)) -> dict:
     try:
         utils.verify_info(info.username, info.email, info.password)
         
@@ -118,3 +118,29 @@ async def update_login_info(info: UpdateLoginInfo, user_id: int = Depends(get_cu
             status_code=status.HTTP_409_CONFLICT,
             detail='Username or email already taken'
         )
+
+
+@app.get('/topics')
+async def get_topics(user_id: int = Depends(get_current_user_from_token)) -> list[str]:
+    return [obj['content'] for obj in await db.get_all_topics()]
+
+
+@app.get('/posts/{topic_id}')
+async def get_posts(topic_id: int, page: int | None = None) -> dict:
+    return await db.get_posts(topic_id, page)
+
+
+# returns the page the new post is in
+@app.post('/posts')
+async def create_post(info: CreatePostInfo, user_id: int = Depends(get_current_user_from_token)) -> int:
+    return await db.create_post(info.topic_id, user_id, info.content)
+
+
+@app.patch('/posts')
+async def update_post(info: UpdatePostInfo, user_id: int = Depends(get_current_user_from_token)) -> dict:
+    post = await db.update_post(info.post_id, user_id, info.content)
+    if post is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, 'Post not found')
+    return post
+
+
