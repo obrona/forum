@@ -16,7 +16,7 @@ interface UserAndToken extends User {
 export function useAuth() {
   const [loading, setLoading] = useState<boolean>(true);
   const [token, setToken] = useState<string>('');
-  const [user, setUser] = useState<User>();
+  const [user, setUser] = useState<User | undefined>();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -79,10 +79,18 @@ export function useAuth() {
     }
   }
 
+  function logout() {
+    localStorage.removeItem('forum');
+    setToken('');
+    setUser(undefined);
+    navigate('/');
+  }
+
   return {
     user,
     loading,
     signup,
     login,
+    logout
   }
 }

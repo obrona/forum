@@ -6,6 +6,7 @@ import { Auth } from './auth/Auth'
 import { ProtectedLayer } from './auth/ProtectedLayer'
 import { Login } from './Login/Login'
 import { Toaster } from './components/ui/sonner'
+import { Main } from './Main/Main'
  
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -15,7 +16,10 @@ createRoot(document.getElementById('root')!).render(
           <Route index element={<Login />} />
 
           <Route element={<ProtectedLayer />}>
-            <Route path='/main' element={<div>main</div>} />
+            <Route path='main' element={<Main />}>
+              <Route index element={<div>Topics</div>} />
+              <Route path='posts/:topicId' element={<div>Posts</div>} />
+            </Route>
           </Route>
         </Route>
       </Routes>
