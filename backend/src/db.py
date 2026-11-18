@@ -80,7 +80,7 @@ async def fetch_user_for_login(username: str, password_hash: str) -> dict | None
 async def get_all_topics() -> list[dict]:
     async with pool.connection() as conn:
         cur = await conn.execute(
-            'SELECT content from topics'
+            'SELECT id, content from topics'
         )
         return await cur.fetchall()
 

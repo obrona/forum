@@ -88,6 +88,7 @@ export function useAuth() {
 
   return {
     user,
+    token,
     loading,
     signup,
     login,

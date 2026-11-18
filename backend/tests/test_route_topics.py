@@ -26,11 +26,16 @@ async def signup(client: AsyncClient) -> str:
 async def test_get_topics(client: AsyncClient):
     token = await signup(client)
     async with db.pool.connection() as conn:
-        await conn.execute("INSERT INTO topics (content) VALUES ('general'), ('random')")
+        cur = await conn.execute(
+            "INSERT INTO topics (content) VALUES ('general'), ('random') RETURNING id, content"
+        )
+        expected = sorted(await cur.fetchall(), key=lambda topic: topic["id"])
+
+    assert sorted(await db.get_all_topics(), key=lambda topic: topic["id"]) == expected
 
     res = await client.get("/topics", headers={"Authorization": f"Bearer {token}"})
     assert res.status_code == 200
-    assert sorted(res.json()) == ["general", "random"]
+    assert sorted(res.json(), key=lambda topic: topic["id"]) == expected
 
 
 async def test_get_topics_requires_auth(client: AsyncClient):

@@ -1,16 +1,22 @@
 import { AuthContext } from "@/auth/Auth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { Snowflake } from "lucide-react";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { Plus, Snowflake, SquareLibrary, UserRoundPen } from "lucide-react";
 import { useContext } from "react";
-import { Outlet } from "react-router";
+import { Outlet, useLocation } from "react-router";
 
 
 function AppSidebar() {
   const auth = useContext(AuthContext);
   const { username, email } = auth.user!;
+  
+  const { pathname } = useLocation();
+  const [first, second] = pathname.split("/").filter(Boolean);
 
+  function isActive(name: string | undefined) {
+    return second === name;
+  }
 
   return (
     <Sidebar collapsible="icon">
@@ -21,7 +27,7 @@ function AppSidebar() {
               size="lg"
               className="group-data-[collapsible=icon]:justify-center [&>svg]:size-6"
             >
-              <Snowflake className="size-100 shrink-0" />
+              <Snowflake />
               <span className="group-data-[collapsible=icon]:hidden text-lg">Forum</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -29,6 +35,38 @@ function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
+        <SidebarGroup>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip={'Topics'} isActive={isActive(undefined)}>
+                <SquareLibrary />
+                <span>Topics</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip={'Add post'} isActive={isActive('add-post')}>
+                <Plus />
+                <span>Add post</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip={'Add post'} isActive={isActive('my-posts')}>
+                <UserRoundPen />
+                <span>My posts</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
 
       </SidebarContent>
       
@@ -76,8 +114,8 @@ export function Main() {
   return (
     <SidebarProvider>
       <AppSidebar />
-      <main>
-        <SidebarTrigger />
+      <main className='relative flex-1'>
+        <SidebarTrigger className='absolute top-2 left-2' />
         <Outlet />
       </main>
     </SidebarProvider>

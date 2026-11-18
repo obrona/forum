@@ -121,8 +121,8 @@ async def update_login_info(info: UpdateLoginInfo, user_id: int = Depends(get_cu
 
 
 @app.get('/topics')
-async def get_topics(user_id: int = Depends(get_current_user_from_token)) -> list[str]:
-    return [obj['content'] for obj in await db.get_all_topics()]
+async def get_topics(user_id: int = Depends(get_current_user_from_token)) -> list[dict]:
+    return await db.get_all_topics()
 
 
 @app.get('/posts/{topic_id}')
