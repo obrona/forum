@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button"
 import { useContext, useState } from "react"
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { AuthContext } from "@/auth/Auth";
+import { AuthContext } from "@/Auth/Auth";
 import { toast } from "sonner";
 import { useNavigate } from "react-router";
 

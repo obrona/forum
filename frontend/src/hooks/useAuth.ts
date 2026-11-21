@@ -79,6 +79,28 @@ export function useAuth() {
     }
   }
 
+  async function update(username: string | null, email: string | null, password: string | null): Promise<boolean> {
+    try {
+      const resp = await api.patch<UserAndToken>('/update-login-info', {
+        username,
+        email,
+        password
+      }, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        }
+      });
+      const { token: newToken, ...user } = resp.data;
+      setUser(user);
+      setToken(newToken);
+      localStorage.setItem('forum', token);
+      return true;
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+      return false;
+    }
+  }
+
   function logout() {
     localStorage.removeItem('forum');
     setToken('');
@@ -92,6 +114,7 @@ export function useAuth() {
     loading,
     signup,
     login,
+    update,
     logout
   }
 }

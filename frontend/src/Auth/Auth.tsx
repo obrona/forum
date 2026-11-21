@@ -8,7 +8,8 @@ export const AuthContext = createContext<ReturnType<typeof useAuth>>({
   loading: false,
   signup: async () => true,
   login: async () => true,
-  logout: async() => {},
+  update: async () => true,
+  logout: async () => {},
 });
 
 export function Auth() {

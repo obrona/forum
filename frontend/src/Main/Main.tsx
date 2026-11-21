@@ -1,10 +1,11 @@
-import { AuthContext } from "@/auth/Auth";
+import { AuthContext } from "@/Auth/Auth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Plus, Snowflake, SquareLibrary, UserRoundPen } from "lucide-react";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import { Outlet, useLocation } from "react-router";
+import { EditProfileDialog } from "./EditProfileDialog";
 
 
 function AppSidebar() {
@@ -12,7 +13,9 @@ function AppSidebar() {
   const { username, email } = auth.user!;
   
   const { pathname } = useLocation();
-  const [first, second] = pathname.split("/").filter(Boolean);
+  const [_, second] = pathname.split("/").filter(Boolean);
+
+  const [editProfileDialogOpen, setEditProfileDialogOpen] = useState(false);
 
   function isActive(name: string | undefined) {
     return second === name;
@@ -95,13 +98,14 @@ function AppSidebar() {
               </DropdownMenuTrigger>
               <DropdownMenuContent className='w-20' side='right'>
                 <DropdownMenuGroup>
-                  <DropdownMenuItem>Edit Profile</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setEditProfileDialogOpen(true)}>Edit Profile</DropdownMenuItem>
                   <DropdownMenuItem variant="destructive" onClick={auth.logout}>
                     Logout
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
+            <EditProfileDialog open={editProfileDialogOpen} setOpen={setEditProfileDialogOpen}/>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
