@@ -1,4 +1,4 @@
-import { Pagination, PaginationContent, PaginationItem, PaginationLink } from "@/components/ui/pagination";
+import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink } from "@/components/ui/pagination";
 import { useParams, useSearchParams } from "react-router";
 
 
@@ -34,11 +34,13 @@ function Pages(props: PagesProps) {
     <Pagination>
       <PaginationContent>
         {elems.map((elem, idx) => {
+          if (elem === 'ellipsis') return <PaginationEllipsis />
+        
           return (
             <PaginationItem key={String(elem) + String(idx)}>
               <PaginationLink 
                 isActive={elem === currPage} 
-                onClick={typeof(elem) === 'number' ? () => goToPage(elem) : undefined}
+                onClick={() => goToPage(elem)}
               >
                 {elem}
               </PaginationLink>

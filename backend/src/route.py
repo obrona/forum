@@ -2,10 +2,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, status, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.sse import EventSourceResponse, ServerSentEvent
 import db
 import utils
 from models import *
 import jwt
+import pubsub
+import asyncio
 
 
 @asynccontextmanager
@@ -22,6 +25,8 @@ app.add_middleware(
     allow_methods=['*'],
     allow_headers=['*'],
 )
+
+postsPubSub = pubsub.PostsPubSub()
 
 bearer = HTTPBearer()
 async def get_current_user_from_token(creds: HTTPAuthorizationCredentials = Depends(bearer)):
@@ -130,9 +135,8 @@ async def get_posts(topic_id: int, page: int | None = None) -> dict:
     return await db.get_posts(topic_id, page)
 
 
-# returns the page the new post is in
 @app.post('/posts')
-async def create_post(info: CreatePostInfo, user_id: int = Depends(get_current_user_from_token)) -> int:
+async def create_post(info: CreatePostInfo, user_id: int = Depends(get_current_user_from_token)) -> dict:
     return await db.create_post(info.topic_id, user_id, info.content)
 
 
@@ -143,4 +147,22 @@ async def update_post(info: UpdatePostInfo, user_id: int = Depends(get_current_u
         raise HTTPException(status.HTTP_404_NOT_FOUND, 'Post not found')
     return post
 
+
+@app.get('/posts/{topic_id}/stream')
+async def stream_post_updates(topic_id: int, page: int, response_class=EventSourceResponse):
+    with postsPubSub.sub(topic_id, page) as q:
+        update = await q.get()
+        
+        event = ''
+        if update is pubsub.RESYNC:
+            event = 'resync'
+        else:
+            event = 'update'
+
+        yield ServerSentEvent(data=update, event=event)
+
+        
+
+
+            
 

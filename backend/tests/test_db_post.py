@@ -59,24 +59,42 @@ async def test_create_post() -> None:
     user_id, topic_id = await make_user_and_topic()
     other_topic = await make_topic("other")
 
-    assert await db.create_post(topic_id, user_id, "hello") == 1
+    created = await db.create_post(topic_id, user_id, "hello")
+    assert created["topic_id"] == topic_id
+    assert created["page"] == 1
+    # post matches what get_posts returns for it
+    assert created["post"] == (await db.get_posts(topic_id, 1))["posts"][0]
+    assert created["post"]["username"] == "alice"
 
     for i in range(10):
-        page = await db.create_post(topic_id, user_id, f"post {i}")
-    assert page == 2  # 11th post lands on page 2
+        created = await db.create_post(topic_id, user_id, f"post {i}")
+    assert created["page"] == 2  # 11th post lands on page 2
+    assert created["post"]["content"] == "post 9"
 
     # page is counted per topic, so the other topic starts on page 1
-    assert await db.create_post(other_topic, user_id, "first") == 1
+    created = await db.create_post(other_topic, user_id, "first")
+    assert created["topic_id"] == other_topic
+    assert created["page"] == 1
 
 
 async def test_update_post() -> None:
     user_id, topic_id = await make_user_and_topic()
-    await db.create_post(topic_id, user_id, "hello")
-    post_id = (await db.get_posts(topic_id, 1))["posts"][0]["id"]
+    for i in range(11):
+        await db.create_post(topic_id, user_id, f"post {i}")
+    first_id = (await db.get_posts(topic_id, 1))["posts"][0]["id"]
+    eleventh_id = (await db.get_posts(topic_id, 2))["posts"][0]["id"]
 
-    updated = await db.update_post(post_id, user_id, "edited")
-    assert updated["id"] == post_id
-    assert updated["content"] == "edited"
+    updated = await db.update_post(first_id, user_id, "edited")
+    assert updated["topic_id"] == topic_id
+    assert updated["page"] == 1
+    assert updated["post"]["id"] == first_id
+    assert updated["post"]["content"] == "edited"
+    # post matches what get_posts returns for it
+    assert updated["post"] == (await db.get_posts(topic_id, 1))["posts"][0]
+
+    assert (await db.update_post(eleventh_id, user_id, "edited too"))["page"] == 2
+
+    post_id = first_id
 
     # someone else can't edit it
     assert await db.update_post(post_id, user_id + 1, "hacked") is None

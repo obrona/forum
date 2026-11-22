@@ -120,35 +120,73 @@ async def get_posts(topic_id: int, page: int | None = None) -> dict:
 
 
 # returns what page you are on, which is also the max number of pages.
-async def create_post(topic_id: int, user_id: int, content: str) -> int:
+# returns {topic_id, page, post}. the new post is the last one, so page is also the max number of pages.
+# post has the same fields as the posts in get_posts.
+async def create_post(topic_id: int, user_id: int, content: str) -> dict:
     async with pool.connection() as conn:
         # pool.connection() already runs this block in one transaction.
         await conn.execute('LOCK TABLE posts IN SHARE ROW EXCLUSIVE MODE')
-        await conn.execute(
-            'INSERT INTO posts (topic_id, user_id, content) VALUES (%s, %s, %s)',
+        cur = await conn.execute(
+            '''
+            WITH p AS (
+                INSERT INTO posts (topic_id, user_id, content) VALUES (%s, %s, %s)
+                RETURNING id, content, user_id, updated_at
+            )
+            SELECT p.id, p.content, p.user_id, p.updated_at, u.username
+            FROM p
+            JOIN users u
+            ON p.user_id = u.id
+            ''',
             (topic_id, user_id, content)
         )
+        post = await cur.fetchone()
+
         cur = await conn.execute('SELECT COUNT(*) as n FROM posts WHERE topic_id = %s', (topic_id,))
-
         my_cnt = (await cur.fetchone())['n']
-        my_page = math.ceil(my_cnt / POSTS_PER_PAGE)
-        return my_page
+
+        return {
+            'topic_id': topic_id,
+            'page': math.ceil(my_cnt / POSTS_PER_PAGE),
+            'post': post,
+        }
 
 
+# returns {topic_id, page, post}, or None if the post doesn't exist or isn't owned by user_id.
+# post has the same fields as the posts in get_posts.
 async def update_post(post_id: int, user_id: int, content: str) -> dict | None:
     async with pool.connection() as conn:
         cur = await conn.execute(
             '''
-            UPDATE posts SET
-                content = %s,
-                updated_at = now()
-            WHERE id = %s AND user_id = %s
-            RETURNING id, content, updated_at
+            WITH p AS (
+                UPDATE posts SET
+                    content = %s,
+                    updated_at = now()
+                WHERE id = %s AND user_id = %s
+                RETURNING id, topic_id, content, user_id, updated_at
+            )
+            SELECT p.id, p.topic_id, p.content, p.user_id, p.updated_at, u.username
+            FROM p
+            JOIN users u
+            ON p.user_id = u.id
             ''',
             (content, post_id, user_id)
         )
+        post = await cur.fetchone()
+        if post is None:
+            return None
 
-        return await cur.fetchone()
+        topic_id = post.pop('topic_id')
+        cur = await conn.execute(
+            'SELECT COUNT(*) as n FROM posts WHERE topic_id = %s AND id <= %s',
+            (topic_id, post_id)
+        )
+        cnt = (await cur.fetchone())['n']
+
+        return {
+            'topic_id': topic_id,
+            'page': math.ceil(cnt / POSTS_PER_PAGE),
+            'post': post,
+        }
 
 
 async def get_post_page(topic_id: int, post_id: int) -> int:

@@ -34,7 +34,11 @@ async def test_create_and_get_posts(client: AsyncClient):
 
     res = await client.post("/posts", headers=headers, json={"topic_id": topic_id, "content": "hello"})
     assert res.status_code == 200
-    assert res.json() == 1  # lands on page 1
+    created = res.json()
+    assert created["topic_id"] == topic_id
+    assert created["page"] == 1  # lands on page 1
+    assert created["post"]["content"] == "hello"
+    assert created["post"]["username"] == "alice"
 
     # no page param -> last page
     res = await client.get(f"/posts/{topic_id}")
@@ -57,9 +61,12 @@ async def test_update_post(client: AsyncClient):
     res = await client.patch("/posts", headers=headers, json={"post_id": post_id, "content": "edited"})
     assert res.status_code == 200
     body = res.json()
-    assert body["id"] == post_id
-    assert body["content"] == "edited"
-    assert "updated_at" in body
+    assert body["topic_id"] == topic_id
+    assert body["page"] == 1
+    assert body["post"]["id"] == post_id
+    assert body["post"]["content"] == "edited"
+    assert body["post"]["username"] == "alice"
+    assert "updated_at" in body["post"]
 
     posts = (await db.get_posts(topic_id))["posts"]
     assert posts[0]["content"] == "edited"
