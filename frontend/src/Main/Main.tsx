@@ -92,7 +92,7 @@ function AppSidebar() {
                 }
               >
                 <Avatar>
-                  <AvatarImage src="https://github.com/maxleiter.png" alt={username} />
+                  <AvatarImage alt={username} />
                   <AvatarFallback className="rounded-lg">
                     {username.slice(0, 2).toUpperCase()}
                   </AvatarFallback>

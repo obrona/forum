@@ -93,7 +93,7 @@ export function useAuth() {
       const { token: newToken, ...user } = resp.data;
       setUser(user);
       setToken(newToken);
-      localStorage.setItem('forum', token);
+      localStorage.setItem('forum', newToken);
       return true;
     } catch (err) {
       toast.error(getErrorMessage(err));

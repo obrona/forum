@@ -19,7 +19,7 @@ function DisplayPost(prop: DisplayPostProp) {
   const auth = useContext(AuthContext);
   const canEdit = auth.user?.id === user_id;
   return (
-    <Card>
+    <Card className="px-2 py-1 gap-1 w-full max-w-240">
       <div className="flex items-center">
         <h4 className='mr-auto'>{username}</h4>
         {canEdit && <Button size='sm' variant='outline' onClick={switchToEdit}>Edit</Button>}
@@ -51,11 +51,12 @@ function EditPost(prop: EditPostProp) {
   }
 
   return (
-    <Card>
+    <Card className='px-2 py-1 gap-1 w-full max-w-240'>
       <h4 className='mr-auto'>{post.username}</h4>
       <Textarea value={content} onChange={e => setContent(e.target.value)} />
       <div className='flex items-center justify-end w-full gap-2'>
         <Button 
+          size='sm'
           disabled={loading} 
           onClick={onSubmit}
         >
@@ -63,6 +64,7 @@ function EditPost(prop: EditPostProp) {
           Submit
         </Button>
         <Button 
+          size='sm'
           variant='outline' 
           onClick={switchToDisplay} 
           disabled={loading}
@@ -162,17 +164,21 @@ export function Posts() {
   }
 
   return (
-    <div className='h-full w-full flex flex-col items-center pt-16'>
+    <div className='h-full w-full flex flex-col pl-12 pt-16 gap-1'>
       <h2>{topic}</h2>
       <div className='self-start'>
         <Pages currPage={currPage} lastPage={lastPage} goToPage={goToPage} />
       </div>
-      {posts.map(p => <Post
-          key={String(p.id) + p.updated_at}
-          post={p}
-          editPost={update_post}
-        />
-      )}
+      <div className='flex flex-col items-start gap-4'>
+        {posts.map((p) => 
+          <Post
+            key={String(p.id) + p.updated_at}
+            post={p}
+            editPost={update_post}
+          />
+          
+        )}
+      </div>
     </div>
   )
 }

@@ -88,7 +88,8 @@ export function usePost(topic_id: number, page: number | null) {
       openWhenHidden: true, 
 
       async onopen(response: Response) {
-        if (response.ok && response.headers.get('content-type') === EventStreamContentType) {
+        // server sends "text/event-stream; charset=utf-8", so don't compare exactly
+        if (response.ok && response.headers.get('content-type')?.startsWith(EventStreamContentType)) {
             return; // everything's good
         } else if (response.status >= 400 && response.status < 500 && response.status !== 429) {
             // client-side errors are usually non-retriable:
@@ -103,18 +104,20 @@ export function usePost(topic_id: number, page: number | null) {
       onmessage(ev: EventSourceMessage) {
         if (ev.event === 'update') {
           const post_to_update: Post = JSON.parse(ev.data);
-          const old_post_idx = posts.findIndex(p => p.id === post_to_update.id);
-          if (old_post_idx === -1) {
-            // new post so add it to the back.
-            setPosts([...posts, post_to_update].sort((a: Post, b: Post) => a.id - b.id)); 
-          } else {
-            if (new Date(posts[old_post_idx].updated_at) >= new Date(post_to_update.updated_at)) return;
-            setPosts([...posts.slice(0, old_post_idx), post_to_update, ...posts.slice(old_post_idx + 1)]);
-          }
+          // use functional updates: `posts` captured by this closure is stale
+          setPosts(prev => {
+            const old_post_idx = prev.findIndex(p => p.id === post_to_update.id);
+            if (old_post_idx === -1) {
+              // new post so add it to the back.
+              return [...prev, post_to_update].sort((a: Post, b: Post) => a.id - b.id);
+            }
+            if (new Date(prev[old_post_idx].updated_at) >= new Date(post_to_update.updated_at)) return prev;
+            return [...prev.slice(0, old_post_idx), post_to_update, ...prev.slice(old_post_idx + 1)];
+          });
         } 
 
         else if (ev.event === 'resync') {
-          setReload(!reload);
+          setReload(r => !r);
           return;
         }
       },
