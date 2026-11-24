@@ -1,0 +1,7 @@
+# HTTPS + HTTP/2/3 reverse proxy in front of `fastapi dev` (port 8000).
+# HTTP/1.1 limits browsers to 6 connections per host across all tabs, which the
+# SSE post streams can use up; HTTP/2 multiplexes everything over one connection.
+# `localhost` gets a locally-trusted cert from Caddy's internal CA automatically.
+localhost:8443 {
+	reverse_proxy 127.0.0.1:8000
+}
