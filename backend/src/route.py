@@ -137,29 +137,36 @@ async def get_posts(topic_id: int, page: int | None = None) -> dict:
 
 @app.post('/posts')
 async def create_post(info: CreatePostInfo, user_id: int = Depends(get_current_user_from_token)) -> dict:
-    return await db.create_post(info.topic_id, user_id, info.content)
+    res = await db.create_post(info.topic_id, user_id, info.content)
+    post = dict_to_dataclass(pubsub.Post, res['post'])
+    postsPubSub.pub(res['topic_id'], res['page'], post)
+    return res
 
 
 @app.patch('/posts')
 async def update_post(info: UpdatePostInfo, user_id: int = Depends(get_current_user_from_token)) -> dict:
-    post = await db.update_post(info.post_id, user_id, info.content)
-    if post is None:
+    res = await db.update_post(info.post_id, user_id, info.content)
+    if res is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, 'Post not found')
-    return post
+
+    post = dict_to_dataclass(pubsub.Post, res['post'])
+    postsPubSub.pub(res['topic_id'], res['page'], post)
+    return res
 
 
-@app.get('/posts/{topic_id}/stream')
-async def stream_post_updates(topic_id: int, page: int, response_class=EventSourceResponse):
+@app.get('/posts/{topic_id}/stream', response_class=EventSourceResponse)
+async def stream_post_updates(topic_id: int, page: int, user_id = Depends(get_current_user_from_token)):
     with postsPubSub.sub(topic_id, page) as q:
-        update = await q.get()
-        
-        event = ''
-        if update is pubsub.RESYNC:
-            event = 'resync'
-        else:
-            event = 'update'
+        while True:
+            update = await q.get()
+            
+            event = ''
+            if update is pubsub.RESYNC:
+                event = 'resync'
+            else:
+                event = 'update'
 
-        yield ServerSentEvent(data=update, event=event)
+            yield ServerSentEvent(data=update, event=event)
 
         
 

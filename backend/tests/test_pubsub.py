@@ -35,5 +35,3 @@ async def test_simple_pubsub():
     await asyncio.gather(publisher(), *(asyncio.wait_for(subscriber(), timeout=timeout) for _ in range(num_subs)))
 
             
-
-    

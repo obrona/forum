@@ -100,3 +100,26 @@ async def test_create_post_requires_auth(client: AsyncClient):
     _, topic_id = await setup(client)
     res = await client.post("/posts", json={"topic_id": topic_id, "content": "hello"})
     assert res.status_code in (401, 403)
+
+
+async def test_create_post_sends_sse_update(client: AsyncClient):
+    from route import stream_post_updates
+    import asyncio
+
+    headers, topic_id = await setup(client)
+
+    # subscribe to page 1 of the topic (httpx's ASGI transport can't stream, so drive the SSE generator directly)
+    stream = stream_post_updates(topic_id=topic_id, page=1, user_id=1)
+    next_event = asyncio.create_task(anext(stream))
+    await asyncio.sleep(0)  # let the generator subscribe
+
+    res = await client.post("/posts", headers=headers, json={"topic_id": topic_id, "content": "hello"})
+    assert res.status_code == 200
+
+    event = await asyncio.wait_for(next_event, timeout=5)
+    assert event.event == "update"
+    assert event.data.id == res.json()["post"]["id"]
+    assert event.data.content == "hello"
+    assert event.data.username == "alice"
+
+    await stream.aclose()
