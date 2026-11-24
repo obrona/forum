@@ -58,7 +58,11 @@ function AppSidebar() {
         <SidebarGroup>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton tooltip={'Add post'} isActive={isActive('add-post')}>
+              <SidebarMenuButton 
+                tooltip={'Add post'} 
+                isActive={isActive('add-post')}
+                onClick={() => navigate('/main/add-post')}
+              >
                 <Plus />
                 <span>Add post</span>
               </SidebarMenuButton>
