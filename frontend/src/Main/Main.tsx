@@ -4,7 +4,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Plus, Snowflake, SquareLibrary, UserRoundPen } from "lucide-react";
 import { useContext, useState } from "react";
-import { Outlet, useLocation } from "react-router";
+import { Outlet, useLocation, useNavigate } from "react-router";
 import { EditProfileDialog } from "./EditProfileDialog";
 
 
@@ -16,6 +16,8 @@ function AppSidebar() {
   const [_, second] = pathname.split("/").filter(Boolean);
 
   const [editProfileDialogOpen, setEditProfileDialogOpen] = useState(false);
+
+  const navigate = useNavigate();
 
   function isActive(name: string | undefined) {
     return second === name;
@@ -41,7 +43,11 @@ function AppSidebar() {
         <SidebarGroup>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton tooltip={'Topics'} isActive={isActive(undefined)}>
+              <SidebarMenuButton 
+                tooltip={'Topics'} 
+                isActive={isActive(undefined)}
+                onClick={() => navigate('/main')}
+              >
                 <SquareLibrary />
                 <span>Topics</span>
               </SidebarMenuButton>

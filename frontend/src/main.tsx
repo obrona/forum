@@ -8,6 +8,7 @@ import { Login } from './Login/Login'
 import { Toaster } from './components/ui/sonner'
 import { Main } from './Main/Main'
 import { Topics } from './Main/Topics'
+import { Posts } from './Main/Posts'
  
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -19,7 +20,7 @@ createRoot(document.getElementById('root')!).render(
           <Route element={<ProtectedLayer />}>
             <Route path='main' element={<Main />}>
               <Route index element={<Topics />} />
-              <Route path='posts/:topicId' element={<div>Posts</div>} />
+              <Route path='posts/:topicId/:topic' element={<Posts />} />
               <Route path='add-post' element={<div>Add post</div>} />
               <Route path='my-posts' element={<div>My Posts</div>} />
             </Route>

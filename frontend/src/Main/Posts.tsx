@@ -1,7 +1,99 @@
+import { AuthContext } from "@/Auth/Auth";
+import { Button } from "@/components/ui/button";
+import { Card, CardDescription } from "@/components/ui/card";
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink } from "@/components/ui/pagination";
-import { useParams, useSearchParams } from "react-router";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
+import { usePost, type Post } from "@/hooks/usePost";
+import { useContext, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 
+interface DisplayPostProp {
+  post: Post;
+  switchToEdit(): void;
+}
 
+function DisplayPost(prop: DisplayPostProp) {
+  const { switchToEdit } = prop;
+  const { content, user_id, username } = prop.post;
+  const auth = useContext(AuthContext);
+  const canEdit = auth.user?.id === user_id;
+  return (
+    <Card>
+      <div className="flex items-center">
+        <h4 className='mr-auto'>{username}</h4>
+        {canEdit && <Button size='sm' variant='outline' onClick={switchToEdit}>Edit</Button>}
+      </div>
+      <CardDescription>
+        {content}
+      </CardDescription>
+    </Card>
+  )
+}
+
+interface EditPostProp {
+  post: Post;
+  editPost(post_id: number, content: string): Promise<boolean>;
+  switchToDisplay(): void;
+}
+
+function EditPost(prop: EditPostProp) {
+  const { post, editPost, switchToDisplay } = prop;
+  const [loading, setLoading] = useState<boolean>(false);
+  const [content, setContent] = useState<string>(post.content);
+
+  async function onSubmit() {
+    setLoading(true);
+    const res = await editPost(post.id, content);
+    setLoading(false);
+
+    if (res) switchToDisplay();
+  }
+
+  return (
+    <Card>
+      <h4 className='mr-auto'>{post.username}</h4>
+      <Textarea value={content} onChange={e => setContent(e.target.value)} />
+      <div className='flex items-center justify-end w-full gap-2'>
+        <Button 
+          disabled={loading} 
+          onClick={onSubmit}
+        >
+          {loading && <Spinner />}
+          Submit
+        </Button>
+        <Button 
+          variant='outline' 
+          onClick={switchToDisplay} 
+          disabled={loading}
+        >
+          Cancel
+        </Button>
+      </div>
+    </Card>
+  )
+}
+
+interface PostProp {
+  post: Post;
+  editPost(post_id: number, content: string): Promise<boolean>;
+}
+
+function Post(prop: PostProp) {
+  const [editState, setEditState] = useState<boolean>(false);
+
+  switch (editState) {
+    case false:
+      return <DisplayPost post={prop.post} switchToEdit={() => setEditState(true)} />
+    case true:
+      return <EditPost 
+        post={prop.post} 
+        switchToDisplay={() => setEditState(false)} 
+        editPost={prop.editPost}
+      />
+  }
+
+}
 
 function getPageItems(currPage: number, lastPage: number): (number | 'ellipsis')[] {
   const res: (number | 'ellipsis')[] = [];
@@ -12,7 +104,7 @@ function getPageItems(currPage: number, lastPage: number): (number | 'ellipsis')
   res.push(1);
   if (prevPage > 2) res.push('ellipsis');
   if (prevPage > 1) res.push(prevPage);
-  res.push(currPage);
+  if (currPage > 1) res.push(currPage);
   if (nextPage < lastPage) res.push(nextPage);
   if (nextPage < lastPage - 1) res.push('ellipsis');
   if (nextPage < lastPage) res.push(lastPage);
@@ -34,7 +126,7 @@ function Pages(props: PagesProps) {
     <Pagination>
       <PaginationContent>
         {elems.map((elem, idx) => {
-          if (elem === 'ellipsis') return <PaginationEllipsis />
+          if (elem === 'ellipsis') return <PaginationEllipsis key={'ellipsis' + idx} />
         
           return (
             <PaginationItem key={String(elem) + String(idx)}>
@@ -52,11 +144,36 @@ function Pages(props: PagesProps) {
   )
 }
 
-function Posts() {
-  const { topicId } = useParams<{ topicId: string }>()
-  const [searchParams] = useSearchParams();
-  const page = searchParams.get('pages') // string | null, no default
 
-  return null;
+export function Posts() {
+  const { topicId, topic } = useParams<{ topicId: string, topic: string }>()
+  const [searchParams] = useSearchParams();
+  const page_init = searchParams.get('page');
+
+  const navigate = useNavigate();
+
+  const topic_id = (Number.isNaN(Number(topicId))) ? 0 : Number(topicId);
+  const page = (page_init === null || Number.isNaN(Number(page_init))) ? null : Number(page_init);
+
+  const { posts, currPage, lastPage, update_post } = usePost(topic_id, page);
+
+  function goToPage(page: number) {
+    navigate(`/main/posts/${topicId}/${topic}?page=${page}`);
+  }
+
+  return (
+    <div className='h-full w-full flex flex-col items-center pt-16'>
+      <h2>{topic}</h2>
+      <div className='self-start'>
+        <Pages currPage={currPage} lastPage={lastPage} goToPage={goToPage} />
+      </div>
+      {posts.map(p => <Post
+          key={String(p.id) + p.updated_at}
+          post={p}
+          editPost={update_post}
+        />
+      )}
+    </div>
+  )
 }
 
