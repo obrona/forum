@@ -5,7 +5,8 @@ import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, Pagi
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { usePost, type Post } from "@/hooks/usePost";
-import { useContext, useState } from "react";
+import { Ghost } from "lucide-react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 
 interface DisplayPostProp {
@@ -14,12 +15,20 @@ interface DisplayPostProp {
 }
 
 function DisplayPost(prop: DisplayPostProp) {
-  const { switchToEdit } = prop;
+  const { post, switchToEdit } = prop;
   const { content, user_id, username } = prop.post;
   const auth = useContext(AuthContext);
   const canEdit = auth.user?.id === user_id;
+
+  const [searchParams] = useSearchParams();
+  const postId = searchParams.get('postId');
+  const postRef = useRef<HTMLDivElement>(null);
+  const toFocus = postId !== null && Number(postId) === post.id;
+
+  useEffect(() => postRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), []);
+
   return (
-    <Card className="px-2 py-1 gap-1 w-full max-w-240">
+    <Card className="px-2 py-1 gap-1 w-full max-w-240" ref={(toFocus) ? postRef : undefined}>
       <div className="flex items-center">
         <h4 className='mr-auto'>{username}</h4>
         {canEdit && <Button size='sm' variant='outline' onClick={switchToEdit}>Edit</Button>}
@@ -159,6 +168,8 @@ export function Posts() {
 
   const { posts, currPage, lastPage, update_post } = usePost(topic_id, page);
 
+  const noPostsAtAll = currPage === 1 && posts.length === 0;
+
   function goToPage(page: number) {
     navigate(`/main/posts/${topicId}/${topic}?page=${page}`);
   }
@@ -166,19 +177,28 @@ export function Posts() {
   return (
     <div className='h-full w-full flex flex-col pl-12 pt-16 gap-1'>
       <h2>{topic}</h2>
-      <div className='self-start'>
-        <Pages currPage={currPage} lastPage={lastPage} goToPage={goToPage} />
-      </div>
-      <div className='flex flex-col items-start gap-4'>
-        {posts.map((p) => 
-          <Post
-            key={String(p.id) + p.updated_at}
-            post={p}
-            editPost={update_post}
-          />
-          
-        )}
-      </div>
+      {noPostsAtAll ? 
+        <>
+          <Ghost className='self-center opacity-25 mt-36' size={100}/> 
+          <div className='self-center opacity-30 text-sm'>no posts yet...</div>
+        </>
+        :
+        <>
+          <div className='self-start'>
+            <Pages currPage={currPage} lastPage={lastPage} goToPage={goToPage} />
+          </div>
+          <div className='flex flex-col items-start gap-4'>
+            {posts.map((p) => 
+              <Post
+                key={String(p.id) + p.updated_at}
+                post={p}
+                editPost={update_post}
+              />
+              
+            )}
+          </div>
+        </>
+      }
     </div>
   )
 }

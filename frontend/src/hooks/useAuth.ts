@@ -35,7 +35,6 @@ export function useAuth() {
       }
     }).then(resp => {
       setUser(resp.data);
-      navigate('/main');
     }).catch(
       err => toast.error(getErrorMessage(err))
     ).finally(

@@ -1,11 +1,11 @@
 import { Card, CardDescription, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { useContext, useState } from "react"
+import { useContext, useEffect, useState } from "react"
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { AuthContext } from "@/Auth/Auth";
 import { toast } from "sonner";
-import { useNavigate } from "react-router";
+import { Navigate, useNavigate } from "react-router";
 
 interface LoginPageParams {
   handleSubmit(username: string, password: string): Promise<boolean>;
@@ -13,8 +13,11 @@ interface LoginPageParams {
 }
 
 function LoginPage({ handleSubmit, toggle }: LoginPageParams) {
+  const auth = useContext(AuthContext);
+  
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  
   const navigate = useNavigate();
 
   async function login() {
@@ -28,6 +31,8 @@ function LoginPage({ handleSubmit, toggle }: LoginPageParams) {
     navigate('/main');
     
   }
+
+  if (auth.user) return <Navigate to='/main' replace />
 
   return (
     <div className='min-h-screen min-w-screen flex justify-center items-center'>
