@@ -56,12 +56,7 @@ export function usePost(topic_id: number, page: number | null) {
     const controller = new AbortController();
     get_posts(auth.token, topic_id, page, controller.signal)
       .then(data => {
-        if (data === null || controller.signal.aborted) {
-          setCurrPage(0);
-          setLastPage(0);
-          setPosts([]);
-          return;
-        }
+        if (data === null || controller.signal.aborted) return;
 
         setCurrPage(data!.page);
         setLastPage(data!.total_pages);
