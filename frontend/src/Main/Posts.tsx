@@ -1,6 +1,6 @@
 import { AuthContext } from "@/Auth/Auth";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink } from "@/components/ui/pagination";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -45,12 +45,12 @@ function DisplayPostCard(prop: DisplayPostCardProp) {
           </Button>
         )}
       </div>
-      <CardDescription 
-        className={linkToComments ? 'cursor-pointer' : ''}
+      <p
+        className={linkToComments ? 'text-sm cursor-pointer' : 'text-sm'}
         onClick={goToComments}
       >
         {content}
-      </CardDescription>
+      </p>
     </Card>
   )
 }
