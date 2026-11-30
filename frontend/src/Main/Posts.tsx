@@ -4,13 +4,13 @@ import { Card, CardDescription } from "@/components/ui/card";
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink } from "@/components/ui/pagination";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { usePost, type Post } from "@/hooks/usePost";
+import { usePost, type Post as PostData } from "@/hooks/usePost";
 import { Ghost } from "lucide-react";
 import { useContext, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 
 interface DisplayPostProp {
-  post: Post;
+  post: PostData;
   switchToEdit(): void;
 }
 
@@ -25,15 +25,20 @@ function DisplayPost(prop: DisplayPostProp) {
   const postRef = useRef<HTMLDivElement>(null);
   const toFocus = postId !== null && Number(postId) === post.id;
 
+  const navigate = useNavigate();
+
   useEffect(() => postRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), []);
 
   return (
     <Card className="px-2 py-1 gap-1 w-full max-w-240" ref={(toFocus) ? postRef : undefined}>
       <div className="flex items-center">
         <h4 className='mr-auto'>{username}</h4>
-        {canEdit && <Button size='sm' variant='outline' onClick={switchToEdit}>Edit</Button>}
+        {canEdit && <Button size='xs' variant='outline' onClick={switchToEdit}>Edit</Button>}
       </div>
-      <CardDescription>
+      <CardDescription 
+        className='cursor-pointer'
+        onClick={() => navigate(`/main/comments/${post.id}`)}
+      >
         {content}
       </CardDescription>
     </Card>
@@ -41,7 +46,7 @@ function DisplayPost(prop: DisplayPostProp) {
 }
 
 interface EditPostProp {
-  post: Post;
+  post: PostData;
   editPost(post_id: number, content: string): Promise<boolean>;
   switchToDisplay(): void;
 }
@@ -86,11 +91,11 @@ function EditPost(prop: EditPostProp) {
 }
 
 interface PostProp {
-  post: Post;
+  post: PostData;
   editPost(post_id: number, content: string): Promise<boolean>;
 }
 
-function Post(prop: PostProp) {
+export function Post(prop: PostProp) {
   const [editState, setEditState] = useState<boolean>(false);
 
   switch (editState) {
@@ -103,7 +108,6 @@ function Post(prop: PostProp) {
         editPost={prop.editPost}
       />
   }
-
 }
 
 function getPageItems(currPage: number, lastPage: number): (number | 'ellipsis')[] {
@@ -129,7 +133,7 @@ interface PagesProps {
   goToPage(p: number): void;
 }
 
-function Pages(props: PagesProps) {
+export function Pages(props: PagesProps) {
   const { currPage, lastPage, goToPage } = props;
   const elems = getPageItems(currPage, lastPage);
 

@@ -1,6 +1,6 @@
 import { Card, CardDescription, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { useContext, useEffect, useState } from "react"
+import { useContext, useState } from "react"
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { AuthContext } from "@/Auth/Auth";

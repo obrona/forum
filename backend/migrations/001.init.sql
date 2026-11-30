@@ -72,3 +72,115 @@ FROM (VALUES
     (44, 'Shoutout to whoever maintains the docs for shadcn/ui. Super easy to follow.'),
     (45, 'End of the day reminder: commit your work and go touch some grass.')
 ) AS p(n, content);
+
+-- Comments on the first post (Arch). Nesting: post -> comment -> reply -> reply.
+--   C1
+--   ├── C1.1
+--   │   ├── C1.1.1
+--   │   └── C1.1.2
+--   └── C1.2
+--   C2
+--   └── C2.1
+--   C3
+-- Each level is inserted in its own statement so ids follow display order and
+-- parents can be looked up by content.
+
+-- Level 1: top-level comments on the post
+INSERT INTO comments (content, post_id, parent_comment_id, user_id, created_at, updated_at)
+SELECT
+    c.content,
+    p.id,
+    NULL,
+    (SELECT id FROM users WHERE username = c.username),
+    p.created_at + c.mins * interval '1 minute',
+    p.created_at + c.mins * interval '1 minute'
+FROM (SELECT id, created_at FROM posts ORDER BY id LIMIT 1) AS p
+CROSS JOIN (VALUES
+    ('Give it a week. Arch waits until you have a deadline before it breaks.', 'jimmy', 10),
+    ('Been on Arch for 4 years, honestly it has been more stable than Ubuntu for me.', 'timmy', 25),
+    ('I use Arch btw.', 'jimmy', 40)
+) AS c(content, username, mins);
+
+-- Level 2: replies to top-level comments
+INSERT INTO comments (content, post_id, parent_comment_id, user_id, created_at, updated_at)
+SELECT
+    c.content,
+    parent.post_id,
+    parent.id,
+    (SELECT id FROM users WHERE username = c.username),
+    parent.created_at + c.mins * interval '1 minute',
+    parent.created_at + c.mins * interval '1 minute'
+FROM (VALUES
+    ('Give it a week. Arch waits until you have a deadline before it breaks.',
+     'Too real. Last time it was a GRUB update the night before a demo.', 'timmy', 5),
+    ('Give it a week. Arch waits until you have a deadline before it breaks.',
+     'This is why I keep a snapper snapshot before every pacman -Syu.', 'timmy', 30),
+    ('Been on Arch for 4 years, honestly it has been more stable than Ubuntu for me.',
+     'Same. Rolling release means no scary major-version upgrades.', 'jimmy', 15)
+) AS c(parent_content, content, username, mins)
+JOIN comments AS parent
+    ON parent.content = c.parent_content AND parent.parent_comment_id IS NULL;
+
+-- Level 3: replies to replies
+INSERT INTO comments (content, post_id, parent_comment_id, user_id, created_at, updated_at)
+SELECT
+    c.content,
+    parent.post_id,
+    parent.id,
+    (SELECT id FROM users WHERE username = c.username),
+    parent.created_at + c.mins * interval '1 minute',
+    parent.created_at + c.mins * interval '1 minute'
+FROM (VALUES
+    ('Too real. Last time it was a GRUB update the night before a demo.',
+     'The GRUB one got me too. Now I always read the Arch news page before updating.', 'jimmy', 8),
+    ('Too real. Last time it was a GRUB update the night before a demo.',
+     'Switched to systemd-boot after that and never looked back.', 'timmy', 20)
+) AS c(parent_content, content, username, mins)
+JOIN comments AS parent
+    ON parent.content = c.parent_content AND parent.parent_comment_id IS NOT NULL;
+
+-- Bulk comments for testing pagination (COMMENTS_PER_PAGE = 10).
+-- With the hand-written comments above, the first branch gets:
+--   top-level on the post: 3 + 32 = 35  -> 4 pages
+--   replies to C1:         2 + 23 = 25  -> 3 pages
+--   replies to C1.1:       2 + 23 = 25  -> 3 pages
+
+-- More top-level comments on the first post
+INSERT INTO comments (content, post_id, parent_comment_id, user_id, created_at, updated_at)
+SELECT
+    format('Top-level comment #%s. %s', n + 3, (ARRAY[
+        'Pacman is still the fastest package manager I have used.',
+        'The Arch Wiki is useful even if you do not run Arch.',
+        'Partial upgrades are the real enemy, not Arch itself.',
+        'I moved to EndeavourOS for the easier install, same base.',
+        'Mine broke once in 2 years and it was my own fault.'
+    ])[1 + n % 5]),
+    p.id,
+    NULL,
+    (SELECT id FROM users WHERE username = CASE WHEN n % 2 = 0 THEN 'timmy' ELSE 'jimmy' END),
+    p.created_at + (60 + n * 5) * interval '1 minute',
+    p.created_at + (60 + n * 5) * interval '1 minute'
+FROM (SELECT id, created_at FROM posts ORDER BY id LIMIT 1) AS p
+CROSS JOIN generate_series(1, 32) AS n;
+
+-- More replies to C1 and to C1.1
+INSERT INTO comments (content, post_id, parent_comment_id, user_id, created_at, updated_at)
+SELECT
+    format('%s #%s. %s', t.label, n + 2, (ARRAY[
+        'Agreed.',
+        'Happened to me last month too.',
+        'Just pin the package and move on.',
+        'This is why I keep a live USB in my drawer.',
+        'Honestly the fix is usually one line in the Arch news.'
+    ])[1 + n % 5]),
+    parent.post_id,
+    parent.id,
+    (SELECT id FROM users WHERE username = CASE WHEN n % 2 = 0 THEN 'jimmy' ELSE 'timmy' END),
+    parent.created_at + (60 + n * 3) * interval '1 minute',
+    parent.created_at + (60 + n * 3) * interval '1 minute'
+FROM (VALUES
+    ('Give it a week. Arch waits until you have a deadline before it breaks.', 'Reply'),
+    ('Too real. Last time it was a GRUB update the night before a demo.', 'Nested reply')
+) AS t(parent_content, label)
+JOIN comments AS parent ON parent.content = t.parent_content
+CROSS JOIN generate_series(1, 23) AS n;
