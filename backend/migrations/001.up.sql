@@ -26,9 +26,12 @@ CREATE TABLE posts (
 CREATE TABLE comments (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     content TEXT NOT NULL,
-    post_id bigint REFERENCES posts(id),
-    parent_comment_id bigint REFERENCES comments(id),
+    post_id bigint REFERENCES posts(id) NOT NULL,
+    parent_comment_id bigint,
     user_id bigint REFERENCES users(id) NOT NULL,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+
+    UNIQUE (id, post_id),
+    FOREIGN KEY (parent_comment_id, post_id) REFERENCES comments (id, post_id)
 );

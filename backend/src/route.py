@@ -7,6 +7,7 @@ import db
 import utils
 from models import *
 import jwt
+from psycopg.errors import ForeignKeyViolation
 import pubsub
 
 
@@ -26,6 +27,7 @@ app.add_middleware(
 )
 
 postsPubSub = pubsub.PostsPubSub()
+commentsPubSub = pubsub.CommentPubSub()
 
 bearer = HTTPBearer()
 async def get_current_user_from_token(creds: HTTPAuthorizationCredentials = Depends(bearer)):
@@ -161,7 +163,6 @@ async def stream_post_updates(topic_id: int, page: int, user_id = Depends(get_cu
         while True:
             update = await q.get()
             
-            event = ''
             if update is pubsub.RESYNC:
                 event = 'resync'
             else:
@@ -173,18 +174,57 @@ async def stream_post_updates(topic_id: int, page: int, user_id = Depends(get_cu
 
 
 @app.get('/comments/{post_id}')
-async def get_top_comments(post_id: int, page: int | None, user_id: int = Depends(get_current_user_from_token)) -> dict:
+async def get_top_comments(post_id: int, page: int | None = None, user_id: int = Depends(get_current_user_from_token)) -> dict:
     return await db.get_comments(post_id, None, page)
 
-@app.get('comments/{post_id}/{parent_comment_id}')
-async def get_replies(post_id: int, parent_comment_id: int, page: int | None, user_id: int = Depends(get_current_user_from_token)) -> dict:
+
+# parent_comment_id None means top-level comments.
+# declared before get_replies so "stream" isn't matched as a parent_comment_id.
+@app.get('/comments/{post_id}/stream', response_class=EventSourceResponse)
+async def stream_comment_updates(post_id: int, page: int, parent_comment_id: int | None = None, user_id: int = Depends(get_current_user_from_token)):
+    with commentsPubSub.sub(post_id, parent_comment_id, page) as q:
+        while True:
+            update = await q.get()
+
+            if update is pubsub.RESYNC:
+                event = 'resync'
+            else:
+                event = 'update'
+
+            yield ServerSentEvent(data=update, event=event)
+
+
+@app.get('/comments/{post_id}/{parent_comment_id}')
+async def get_replies(post_id: int, parent_comment_id: int, page: int | None = None, user_id: int = Depends(get_current_user_from_token)) -> dict:
     return await db.get_comments(post_id, parent_comment_id, page)
 
 
+@app.post('/comments')
+async def create_comment(info: CreateCommentInfo, user_id: int = Depends(get_current_user_from_token)) -> dict:
+    try:
+        res = await db.create_comment(info.post_id, info.parent_comment_id, user_id, info.content)
+    except ForeignKeyViolation:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, 'Post or parent comment not found')
+    
+    comment = res['comment']
+    post_id = res['post_id']
+    parent_comment_id = res['parent_comment_id']
+    page = res['page']
+    commentsPubSub.pub(post_id, parent_comment_id, page, dict_to_dataclass(pubsub.Comment, comment))
+
+    return res
 
 
-        
+@app.patch('/comments')
+async def update_comment(info:UpdateCommentInfo, user_id: int = Depends(get_current_user_from_token)) -> dict:
+    res = await db.update_comment(info.comment_id, user_id, info.content)
+    if res is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, 'Comment not found')
 
-
-            
-
+    comment = res['comment']
+    post_id = res['post_id']
+    parent_comment_id = res['parent_comment_id']
+    page = res['page']
+    commentsPubSub.pub(post_id, parent_comment_id, page, dict_to_dataclass(pubsub.Comment, comment))
+    
+    return res
