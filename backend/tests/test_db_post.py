@@ -114,3 +114,13 @@ async def test_get_post_page() -> None:
     assert await db.get_post_page(topic_id, first_page[0]["id"]) == 1
     assert await db.get_post_page(topic_id, first_page[-1]["id"]) == 1
     assert await db.get_post_page(topic_id, eleventh["id"]) == 2
+
+
+async def test_get_post() -> None:
+    user_id, topic_id = await make_user_and_topic()
+    created = (await db.create_post(topic_id, user_id, "hello"))["post"]
+
+    post = await db.get_post(created["id"])
+    assert post == created
+
+    assert await db.get_post(created["id"] + 1000) is None

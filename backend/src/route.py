@@ -138,6 +138,16 @@ async def get_posts(topic_id: int, page: int | None = None, user_id: int = Depen
     return await db.get_posts(topic_id, page)
 
 
+
+# singular path: /posts/{id} is already get_posts by topic_id.
+@app.get('/post/{post_id}')
+async def get_post(post_id: int, user_id: int = Depends(get_current_user_from_token)) -> dict:
+    post = await db.get_post(post_id)
+    if post is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, 'Post not found')
+    return post
+
+
 @app.post('/posts')
 async def create_post(info: CreatePostInfo, user_id: int = Depends(get_current_user_from_token)) -> dict:
     res = await db.create_post(info.topic_id, user_id, info.content)
@@ -173,13 +183,13 @@ async def stream_post_updates(topic_id: int, page: int, user_id = Depends(get_cu
 
 
 
+# parent_comment_id None means top-level comments.
 @app.get('/comments/{post_id}')
-async def get_top_comments(post_id: int, page: int | None = None, user_id: int = Depends(get_current_user_from_token)) -> dict:
-    return await db.get_comments(post_id, None, page)
+async def get_comments(post_id: int, parent_comment_id: int | None = None, page: int | None = None, user_id: int = Depends(get_current_user_from_token)) -> dict:
+    return await db.get_comments(post_id, parent_comment_id, page)
 
 
 # parent_comment_id None means top-level comments.
-# declared before get_replies so "stream" isn't matched as a parent_comment_id.
 @app.get('/comments/{post_id}/stream', response_class=EventSourceResponse)
 async def stream_comment_updates(post_id: int, page: int, parent_comment_id: int | None = None, user_id: int = Depends(get_current_user_from_token)):
     with commentsPubSub.sub((post_id, parent_comment_id, page)) as q:
@@ -192,11 +202,6 @@ async def stream_comment_updates(post_id: int, page: int, parent_comment_id: int
                 event = 'update'
 
             yield ServerSentEvent(data=update, event=event)
-
-
-@app.get('/comments/{post_id}/{parent_comment_id}')
-async def get_replies(post_id: int, parent_comment_id: int, page: int | None = None, user_id: int = Depends(get_current_user_from_token)) -> dict:
-    return await db.get_comments(post_id, parent_comment_id, page)
 
 
 @app.post('/comments')

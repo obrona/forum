@@ -80,7 +80,7 @@ async def test_create_and_get_replies(client: AsyncClient):
     assert created["parent_comment_id"] == parent_id
     assert created["comment"]["parent_comment_id"] == parent_id
 
-    res = await client.get(f"/comments/{post_id}/{parent_id}", headers=headers)
+    res = await client.get(f"/comments/{post_id}", headers=headers, params={"parent_comment_id": parent_id})
     assert res.status_code == 200
     assert [c["content"] for c in res.json()["comments"]] == ["reply"]
 
@@ -161,7 +161,7 @@ async def test_update_comment_not_found(client: AsyncClient):
 
 @pytest.mark.parametrize("method,path,body", [
     ("GET", "/comments/1", None),
-    ("GET", "/comments/1/1", None),
+    ("GET", "/comments/1?parent_comment_id=1", None),
     ("GET", "/comments/1/stream?page=1", None),
     ("POST", "/comments", {"post_id": 1, "parent_comment_id": None, "content": "x"}),
     ("PATCH", "/comments", {"comment_id": 1, "content": "x"}),
@@ -234,9 +234,3 @@ async def test_create_top_comment_sends_sse_update(client: AsyncClient):
     assert event.data.id == res.json()["comment"]["id"]
 
     await stream.aclose()
-
-
-def test_stream_route_not_shadowed_by_replies():
-    paths = [(r.path, r.endpoint.__name__) for r in app.routes if getattr(r, "path", "").startswith("/comments/")]
-    assert paths.index(("/comments/{post_id}/stream", "stream_comment_updates")) < \
-        paths.index(("/comments/{post_id}/{parent_comment_id}", "get_replies"))

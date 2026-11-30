@@ -129,3 +129,21 @@ async def test_create_post_sends_sse_update(client: AsyncClient):
     assert event.data.username == "alice"
 
     await stream.aclose()
+
+
+async def test_get_post(client: AsyncClient):
+    headers, topic_id = await setup(client)
+    created = (await client.post("/posts", headers=headers, json={"topic_id": topic_id, "content": "hello"})).json()["post"]
+
+    res = await client.get(f"/post/{created['id']}", headers=headers)
+    assert res.status_code == 200
+    assert res.json() == created
+    assert set(res.json()) == {"id", "content", "user_id", "updated_at", "username"}
+
+    res = await client.get(f"/post/{created['id'] + 1000}", headers=headers)
+    assert res.status_code == 404
+
+
+async def test_get_post_requires_auth(client: AsyncClient):
+    res = await client.get("/post/1")
+    assert res.status_code in (401, 403)

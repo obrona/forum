@@ -119,6 +119,23 @@ async def get_posts(topic_id: int, page: int | None = None) -> dict:
         }
 
 
+
+# returns a single post (same fields as the posts in get_posts), or None if it doesn't exist.
+async def get_post(post_id: int) -> dict | None:
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            '''
+            SELECT p.id, p.content, p.user_id, p.updated_at, u.username
+            FROM posts p
+            JOIN users u
+            ON  p.user_id = u.id
+            WHERE p.id = %s
+            ''',
+            (post_id,)
+        )
+        return await cur.fetchone()
+
+
 # returns what page you are on, which is also the max number of pages.
 # returns {topic_id, page, post}. the new post is the last one, so page is also the max number of pages.
 # post has the same fields as the posts in get_posts.
