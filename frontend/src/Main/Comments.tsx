@@ -1,6 +1,6 @@
 import { AuthContext } from "@/Auth/Auth";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardFooter } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { useComments, useSinglePost, type Comment } from "@/hooks/useComments";
 import { useContext, useState } from "react";
 import { Pages, PostCard } from "./Posts";
@@ -36,15 +36,14 @@ function DisplayComment(prop: DisplayCommentProp) {
             </Button>
           )}
         </div>
-        <CardDescription>
+        <p className='text-sm'>
           {content}
-        </CardDescription>
+        </p>
         <div className='flex items-center justify-between'>
           <Button size='xs' variant='ghost' className='opacity-50'>reply</Button>
-          <Button size='xs' variant='ghost' className='opacity-50'>comments</Button>
+          <Button size='xs' variant='ghost' className='opacity-50' onClick={() => setShowComment(t => !t)}>comments</Button>
         </div>
       </Card>
-
       {showComment && <Comments post_id={post_id} parent_comment_id={comment.id} />}
     </div>
   )
@@ -85,7 +84,7 @@ export function Comments(props: CommentsProp) {
   return (
     <div className='flex gap-4'>
       <div className='self-stretch w-0.5 bg-gray-600'></div>
-      <div className='flex flex-col items-start'>
+      <div className='flex flex-col items-start gap-2'>
         <div>
           <Pages currPage={currPage} lastPage={lastPage} goToPage={setCurrPage} />
         </div>
@@ -115,7 +114,7 @@ export function PostAndComments() {
   return (
     <div className='h-full w-full flex flex-col pl-12 pt-16 gap-1'>
       {
-        noPost ? 
+        noPost ?
           <>
             <Ghost size={100} className='opacity-50' />
             <div className='opacity-35'>post does not exist...</div>

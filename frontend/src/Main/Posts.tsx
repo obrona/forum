@@ -134,7 +134,7 @@ function getPageItems(currPage: number, lastPage: number): (number | 'ellipsis')
   if (currPage > 1) res.push(currPage);
   if (nextPage < lastPage) res.push(nextPage);
   if (nextPage < lastPage - 1) res.push('ellipsis');
-  if (nextPage < lastPage) res.push(lastPage);
+  if (currPage < lastPage) res.push(lastPage);
 
   return res;
 }
