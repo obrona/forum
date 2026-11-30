@@ -8,7 +8,6 @@ import utils
 from models import *
 import jwt
 import pubsub
-import asyncio
 
 
 @asynccontextmanager
@@ -125,13 +124,15 @@ async def update_login_info(info: UpdateLoginInfo, user_id: int = Depends(get_cu
         )
 
 
+
+
 @app.get('/topics')
 async def get_topics(user_id: int = Depends(get_current_user_from_token)) -> list[dict]:
     return await db.get_all_topics()
 
 
 @app.get('/posts/{topic_id}')
-async def get_posts(topic_id: int, page: int | None = None) -> dict:
+async def get_posts(topic_id: int, page: int | None = None, user_id: int = Depends(get_current_user_from_token)) -> dict:
     return await db.get_posts(topic_id, page)
 
 
@@ -167,6 +168,20 @@ async def stream_post_updates(topic_id: int, page: int, user_id = Depends(get_cu
                 event = 'update'
 
             yield ServerSentEvent(data=update, event=event)
+
+
+
+
+@app.get('/comments/{post_id}')
+async def get_top_comments(post_id: int, page: int | None, user_id: int = Depends(get_current_user_from_token)) -> dict:
+    return await db.get_comments(post_id, None, page)
+
+@app.get('comments/{post_id}/{parent_comment_id}')
+async def get_replies(post_id: int, parent_comment_id: int, page: int | None, user_id: int = Depends(get_current_user_from_token)) -> dict:
+    return await db.get_comments(post_id, parent_comment_id, page)
+
+
+
 
         
 
