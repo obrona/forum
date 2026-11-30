@@ -1,7 +1,9 @@
 from dataclasses import dataclass
 import asyncio
+from collections.abc import Generator, Hashable
 from datetime import datetime
 from contextlib import contextmanager
+
 
 @dataclass
 class Post:
@@ -10,49 +12,6 @@ class Post:
     user_id: int
     updated_at: datetime
     username: str
-
-
-RESYNC = None
-
-
-class PostsPubSub:
-    def __init__(self):
-        self.stores = dict[tuple[int,int], set[asyncio.Queue[Post | None]]]()
-
-    def pub(self, topic_id: int, page: int, post: Post):
-        key = (topic_id, page)
-        store = self.stores.get(key)
-        if store is None:
-            return
-
-        for q in store:
-            try:
-                q.put_nowait(post)
-            except asyncio.QueueFull:
-                # if there are too many items, send a resync event which tells the frontend to just reload the page
-                while True:
-                    try:
-                        q.get_nowait()
-                    except asyncio.QueueEmpty:
-                        break
-                q.put_nowait(RESYNC)
-
-
-    @contextmanager
-    def sub(self, topic_id: int, page: int):
-        key = (topic_id, page)
-        if key not in self.stores:
-            self.stores[key] = set()
-        q = asyncio.Queue[Post | None](maxsize=20)
-        self.stores[key].add(q)
-
-        try:
-            yield q
-        finally:
-            self.stores[key].discard(q)
-            if len(self.stores[key]) == 0:
-                del self.stores[key]
-
 
 
 @dataclass
@@ -64,21 +23,24 @@ class Comment:
     updated_at: datetime
 
 
-class CommentPubSub:
-    def __init__(self):
-        self.stores = dict[tuple[int, int | None, int], set[asyncio.Queue[Comment | None]]]()
+RESYNC = None
 
-    def pub(self, post_id: int, parent_comment_id: int | None, page: int, comment: Comment):
-        key = (post_id, parent_comment_id, page)
+
+class PubSub[K: Hashable, V]:
+    def __init__(self, maxsize: int = 20):
+        self.maxsize = maxsize
+        self.stores = dict[K, set[asyncio.Queue[V | None]]]()
+
+    def pub(self, key: K, value: V):
         store = self.stores.get(key)
         if store is None:
             return
 
         for q in store:
             try:
-                q.put_nowait(comment)
-            
+                q.put_nowait(value)
             except asyncio.QueueFull:
+                # if there are too many items, send a resync event which tells the frontend to just reload the page
                 while True:
                     try:
                         q.get_nowait()
@@ -87,11 +49,10 @@ class CommentPubSub:
                 q.put_nowait(RESYNC)
 
     @contextmanager
-    def sub(self, post_id: int, parent_comment_id: int | None, page: int):
-        key = (post_id, parent_comment_id, page)
+    def sub(self, key: K) -> Generator[asyncio.Queue[V | None]]:
         if key not in self.stores:
             self.stores[key] = set()
-        q = asyncio.Queue[Comment | None](maxsize=20)
+        q = asyncio.Queue[V | None](maxsize=self.maxsize)
         self.stores[key].add(q)
 
         try:
@@ -101,4 +62,8 @@ class CommentPubSub:
             if len(self.stores[key]) == 0:
                 del self.stores[key]
 
-        
+
+# key: (topic_id, page)
+PostPubSub = PubSub[tuple[int, int], Post]
+# key: (post_id, parent_comment_id, page)
+CommentPubSub = PubSub[tuple[int, int | None, int], Comment]

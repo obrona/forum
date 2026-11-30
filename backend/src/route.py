@@ -26,7 +26,7 @@ app.add_middleware(
     allow_headers=['*'],
 )
 
-postsPubSub = pubsub.PostsPubSub()
+postsPubSub = pubsub.PostPubSub()
 commentsPubSub = pubsub.CommentPubSub()
 
 bearer = HTTPBearer()
@@ -142,7 +142,7 @@ async def get_posts(topic_id: int, page: int | None = None, user_id: int = Depen
 async def create_post(info: CreatePostInfo, user_id: int = Depends(get_current_user_from_token)) -> dict:
     res = await db.create_post(info.topic_id, user_id, info.content)
     post = dict_to_dataclass(pubsub.Post, res['post'])
-    postsPubSub.pub(res['topic_id'], res['page'], post)
+    postsPubSub.pub((res['topic_id'], res['page']), post)
     return res
 
 
@@ -153,13 +153,13 @@ async def update_post(info: UpdatePostInfo, user_id: int = Depends(get_current_u
         raise HTTPException(status.HTTP_404_NOT_FOUND, 'Post not found')
 
     post = dict_to_dataclass(pubsub.Post, res['post'])
-    postsPubSub.pub(res['topic_id'], res['page'], post)
+    postsPubSub.pub((res['topic_id'], res['page']), post)
     return res
 
 
 @app.get('/posts/{topic_id}/stream', response_class=EventSourceResponse)
 async def stream_post_updates(topic_id: int, page: int, user_id = Depends(get_current_user_from_token)):
-    with postsPubSub.sub(topic_id, page) as q:
+    with postsPubSub.sub((topic_id, page)) as q:
         while True:
             update = await q.get()
             
@@ -182,7 +182,7 @@ async def get_top_comments(post_id: int, page: int | None = None, user_id: int =
 # declared before get_replies so "stream" isn't matched as a parent_comment_id.
 @app.get('/comments/{post_id}/stream', response_class=EventSourceResponse)
 async def stream_comment_updates(post_id: int, page: int, parent_comment_id: int | None = None, user_id: int = Depends(get_current_user_from_token)):
-    with commentsPubSub.sub(post_id, parent_comment_id, page) as q:
+    with commentsPubSub.sub((post_id, parent_comment_id, page)) as q:
         while True:
             update = await q.get()
 
@@ -210,7 +210,7 @@ async def create_comment(info: CreateCommentInfo, user_id: int = Depends(get_cur
     post_id = res['post_id']
     parent_comment_id = res['parent_comment_id']
     page = res['page']
-    commentsPubSub.pub(post_id, parent_comment_id, page, dict_to_dataclass(pubsub.Comment, comment))
+    commentsPubSub.pub((post_id, parent_comment_id, page), dict_to_dataclass(pubsub.Comment, comment))
 
     return res
 
@@ -225,6 +225,6 @@ async def update_comment(info:UpdateCommentInfo, user_id: int = Depends(get_curr
     post_id = res['post_id']
     parent_comment_id = res['parent_comment_id']
     page = res['page']
-    commentsPubSub.pub(post_id, parent_comment_id, page, dict_to_dataclass(pubsub.Comment, comment))
+    commentsPubSub.pub((post_id, parent_comment_id, page), dict_to_dataclass(pubsub.Comment, comment))
     
     return res

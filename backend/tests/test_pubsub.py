@@ -8,13 +8,13 @@ async def test_simple_pubsub():
     timeout = 60
     num_subs = 5
     num_events = 20
-    hub = pubsub.PostsPubSub()
+    hub = pubsub.PostPubSub()
     signal = asyncio.Event()
 
     cnt = num_subs
 
     async def subscriber():
-        with hub.sub(0, 0) as q:
+        with hub.sub((0, 0)) as q:
             nonlocal cnt
             cnt -= 1
             if cnt == 0:
@@ -28,7 +28,7 @@ async def test_simple_pubsub():
     async def publisher():
         await signal.wait()
         for _ in range(num_events):
-            hub.pub(0, 0, EMPTY_POST)
+            hub.pub((0, 0), EMPTY_POST)
             await asyncio.sleep(0)
 
 
