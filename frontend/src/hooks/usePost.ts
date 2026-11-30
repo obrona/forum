@@ -149,7 +149,7 @@ export function usePost(topic_id: number, page: number | null) {
       );
 
       const data = resp.data;
-      setPosts(posts.map(p => {
+      setPosts(posts => posts.map(p => {
         if (p.id !== data.post.id) return p;
         return data.post;
       }));
