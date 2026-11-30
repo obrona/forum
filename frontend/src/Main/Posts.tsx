@@ -4,18 +4,19 @@ import { Card, CardDescription } from "@/components/ui/card";
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink } from "@/components/ui/pagination";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { usePost, type Post as PostData } from "@/hooks/usePost";
-import { Ghost } from "lucide-react";
+import { usePost, type Post } from "@/hooks/usePost";
+import { Ghost, Pencil } from "lucide-react";
 import { useContext, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 
-interface DisplayPostProp {
-  post: PostData;
+interface DisplayPostCardProp {
+  post: Post;
   switchToEdit(): void;
+  linkToComments: boolean;
 }
 
-function DisplayPost(prop: DisplayPostProp) {
-  const { post, switchToEdit } = prop;
+function DisplayPostCard(prop: DisplayPostCardProp) {
+  const { post, switchToEdit, linkToComments } = prop;
   const { content, user_id, username } = prop.post;
   const auth = useContext(AuthContext);
   const canEdit = auth.user?.id === user_id;
@@ -29,15 +30,24 @@ function DisplayPost(prop: DisplayPostProp) {
 
   useEffect(() => postRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), []);
 
+  function goToComments() {
+    if (!linkToComments) return;
+    navigate(`/main/comments/${post.id}`);
+  }
+
   return (
     <Card className="px-2 py-1 gap-1 w-full max-w-240" ref={(toFocus) ? postRef : undefined}>
-      <div className="flex items-center">
-        <h4 className='mr-auto'>{username}</h4>
-        {canEdit && <Button size='xs' variant='outline' onClick={switchToEdit}>Edit</Button>}
+      <div className="flex items-center justify-between">
+        <h4>{username}</h4>
+        {canEdit && (
+          <Button size='icon-xs' variant='ghost' onClick={switchToEdit}>
+            <Pencil />
+          </Button>
+        )}
       </div>
       <CardDescription 
-        className='cursor-pointer'
-        onClick={() => navigate(`/main/comments/${post.id}`)}
+        className={linkToComments ? 'cursor-pointer' : ''}
+        onClick={goToComments}
       >
         {content}
       </CardDescription>
@@ -45,13 +55,13 @@ function DisplayPost(prop: DisplayPostProp) {
   )
 }
 
-interface EditPostProp {
-  post: PostData;
+interface EditPostCardProp {
+  post: Post;
   editPost(post_id: number, content: string): Promise<boolean>;
   switchToDisplay(): void;
 }
 
-function EditPost(prop: EditPostProp) {
+function EditPostCard(prop: EditPostCardProp) {
   const { post, editPost, switchToDisplay } = prop;
   const [loading, setLoading] = useState<boolean>(false);
   const [content, setContent] = useState<string>(post.content);
@@ -90,19 +100,21 @@ function EditPost(prop: EditPostProp) {
   )
 }
 
-interface PostProp {
-  post: PostData;
+interface PostCardProp {
+  post: Post;
   editPost(post_id: number, content: string): Promise<boolean>;
+  linkToComments: boolean;
 }
 
-export function Post(prop: PostProp) {
+export function PostCard(prop: PostCardProp) {
+  const { post, linkToComments } = prop;
   const [editState, setEditState] = useState<boolean>(false);
 
   switch (editState) {
     case false:
-      return <DisplayPost post={prop.post} switchToEdit={() => setEditState(true)} />
+      return <DisplayPostCard post={post} switchToEdit={() => setEditState(true)} linkToComments={linkToComments} />
     case true:
-      return <EditPost 
+      return <EditPostCard 
         post={prop.post} 
         switchToDisplay={() => setEditState(false)} 
         editPost={prop.editPost}
@@ -193,10 +205,11 @@ export function Posts() {
           </div>
           <div className='flex flex-col items-start gap-4'>
             {posts.map((p) => 
-              <Post
+              <PostCard
                 key={String(p.id) + p.updated_at}
                 post={p}
                 editPost={update_post}
+                linkToComments={true}
               />
               
             )}
