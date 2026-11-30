@@ -115,7 +115,7 @@ async def get_posts(topic_id: int, page: int | None = None) -> dict:
         return {
             'page': page,
             'total_pages': total_pages,
-            'posts': await cur.fetchall() or []
+            'posts': await cur.fetchall()
         }
 
 
@@ -124,8 +124,6 @@ async def get_posts(topic_id: int, page: int | None = None) -> dict:
 # post has the same fields as the posts in get_posts.
 async def create_post(topic_id: int, user_id: int, content: str) -> dict:
     async with pool.connection() as conn:
-        # pool.connection() already runs this block in one transaction.
-        await conn.execute('LOCK TABLE posts IN SHARE ROW EXCLUSIVE MODE')
         cur = await conn.execute(
             '''
             WITH p AS (
@@ -141,7 +139,7 @@ async def create_post(topic_id: int, user_id: int, content: str) -> dict:
         )
         post = await cur.fetchone()
 
-        cur = await conn.execute('SELECT COUNT(*) as n FROM posts WHERE topic_id = %s', (topic_id,))
+        cur = await conn.execute('SELECT COUNT(*) as n FROM posts WHERE topic_id = %s AND id <= %s', (topic_id, post['id']))
         my_cnt = (await cur.fetchone())['n']
 
         return {
@@ -205,9 +203,147 @@ async def get_post_page(topic_id: int, post_id: int) -> int:
         return page
 
 
+COMMENTS_PER_PAGE = 10
+
+# parent_comment_id None means top-level comments on the post.
+# if page is None then return the last page
+async def get_comments(post_id: int, parent_comment_id: int | None, page: int | None = None) -> dict:
+    if parent_comment_id is None:
+        cond = 'c.parent_comment_id IS NULL'
+        params = ()
+    else:
+        cond = 'c.parent_comment_id = %s'
+        params = (parent_comment_id,)
+
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            f'''
+            SELECT COUNT(*) as n
+            FROM comments as c
+            WHERE c.post_id = %s AND {cond}
+            ''',
+            (post_id, *params)
+        )
+
+        total_comments = (await cur.fetchone())['n']
+        total_pages = max(1, math.ceil(total_comments / COMMENTS_PER_PAGE))
+        page = total_pages if page is None else max(1, min(page, total_pages))
+
+        cur = await conn.execute(
+            f'''
+            SELECT c.id, c.post_id, c.parent_comment_id, c.content, c.user_id, c.updated_at, u.username
+            FROM comments c
+            JOIN users u
+            ON c.user_id = u.id
+            WHERE c.post_id = %s AND {cond}
+            ORDER BY c.id
+            OFFSET %s
+            LIMIT %s
+            ''',
+            (post_id, *params, (page - 1) * COMMENTS_PER_PAGE, COMMENTS_PER_PAGE)
+        )
+
+        return {
+            'page': page,
+            'total_pages': total_pages,
+            'comments': await cur.fetchall()
+        }
 
 
+async def create_comment(post_id: int, parent_comment_id: int | None, user_id: int, content: str) -> dict:
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            '''
+            With c as (
+                INSERT INTO comments (post_id, parent_comment_id, user_id, content) VALUES (%s, %s, %s, %s)
+                RETURNING id, post_id, parent_comment_id, content, user_id, updated_at
+            )
+            SELECT c.id, c.post_id, c.parent_comment_id, c.content, c.user_id, c.updated_at, u.username
+            FROM c 
+            JOIN users u
+            ON c.user_id = u.id
+            ''',
+            (post_id, parent_comment_id, user_id, content)
+        )
 
+        comment = await cur.fetchone() 
+        my_id = comment['id']
+
+        if parent_comment_id is None:
+            cond = 'c.parent_comment_id IS NULL'
+            params = ()
+        else:
+            cond = 'c.parent_comment_id = %s'
+            params = (parent_comment_id,)
+
+        cur = await conn.execute(
+            f'''
+            SELECT COUNT(*) as n
+            FROM comments c
+            WHERE c.post_id = %s AND {cond} AND c.id <= %s
+            ''',
+            (post_id, *params, my_id)
+        )
+        page = math.ceil((await cur.fetchone())['n'] / COMMENTS_PER_PAGE)
+
+        return {
+            'post_id': post_id,
+            'parent_comment_id': parent_comment_id,
+            'page': page,
+            'comment': comment
+        }
+
+
+async def update_comment(comment_id: int, user_id: int, content: str) -> dict | None:
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            '''
+            WITH c AS (
+                UPDATE comments SET
+                    content = %s,
+                    updated_at = now()
+                WHERE id = %s AND user_id = %s
+                RETURNING id, post_id, parent_comment_id, content, user_id, updated_at
+            ) 
+            SELECT c.id, c.post_id, c.parent_comment_id, c.content, c.user_id, c.updated_at, u.username
+            FROM c
+            JOIN users u
+            ON c.user_id = u.id
+            ''',
+            (content, comment_id, user_id)
+        )
+
+        comment = await cur.fetchone()
+        if comment is None:
+            return None
+        my_id = comment['id']
+        post_id = comment['post_id']
+        parent_comment_id = comment['parent_comment_id']
+
+        if parent_comment_id is None:
+            cond = 'c.parent_comment_id IS NULL'
+            params = ()
+        else:
+            cond = 'c.parent_comment_id = %s'
+            params = (parent_comment_id,)
+        
+
+        cur = await conn.execute(
+            f'''
+            SELECT COUNT(*) as n
+            FROM comments c
+            WHERE c.post_id = %s AND {cond} AND c.id <= %s
+            ''',
+            (post_id, *params, my_id)
+        )
+        page = math.ceil((await cur.fetchone())['n'] / COMMENTS_PER_PAGE)
+
+        return {
+            'post_id': post_id,
+            'parent_comment_id': parent_comment_id,
+            'page': page,
+            'comment': comment
+        }
 
 
 
