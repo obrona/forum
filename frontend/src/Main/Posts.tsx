@@ -38,7 +38,7 @@ function DisplayPostCard(prop: DisplayPostCardProp) {
   return (
     <Card className="px-2 py-1 gap-1 w-full max-w-240 group" ref={(toFocus) ? postRef : undefined}>
       <div className="flex items-center justify-between">
-        <span className='text-xs'>{post.username}</span>
+        <span className='text-xs'>{username}</span>
         {canEdit && (
           <Button className='opacity-0 group-hover:opacity-100' size='icon-xs' variant='ghost' onClick={switchToEdit}>
             <Pencil />

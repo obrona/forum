@@ -28,13 +28,15 @@ function DisplayComment(prop: DisplayCommentProp) {
   return (
     <div className='flex flex-col w-full max-w-200'>
       <div className='group flex items-center gap-1'>
-        <div className='text-xs'>{auth.user?.username}</div>
-        <Button size='xs' variant='ghost' className='opacity-0 group-hover:opacity-100 focus-visible:opacity-100'>
-          <Pencil />
-        </Button>
+        <div className='text-xs'>{username}</div>
+        {canEdit && 
+          <Button size='xs' variant='ghost' className='opacity-0 group-hover:opacity-100 focus-visible:opacity-100'>
+            <Pencil />
+          </Button>
+        } 
       </div>
 
-      <p className='text-sm'>{comment.content}</p>
+      <p className='text-sm'>{content}</p>
       
       <div className='flex items-center gap-2'>
         <Button size='xs' variant='ghost' className='opacity-50 p-0'>
