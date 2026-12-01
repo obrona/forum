@@ -36,11 +36,11 @@ function DisplayPostCard(prop: DisplayPostCardProp) {
   }
 
   return (
-    <Card className="px-2 py-1 gap-1 w-full max-w-240" ref={(toFocus) ? postRef : undefined}>
+    <Card className="px-2 py-1 gap-1 w-full max-w-240 group" ref={(toFocus) ? postRef : undefined}>
       <div className="flex items-center justify-between">
         <h4>{username}</h4>
         {canEdit && (
-          <Button size='icon-xs' variant='ghost' onClick={switchToEdit}>
+          <Button className='opacity-0 group-hover:opacity-100' size='icon-xs' variant='ghost' onClick={switchToEdit}>
             <Pencil />
           </Button>
         )}
@@ -145,19 +145,21 @@ interface PagesProps {
   goToPage(p: number): void;
 }
 
-export function Pages(props: PagesProps) {
-  const { currPage, lastPage, goToPage } = props;
+export function Pages(props: PagesProps & { className?: string; small?: boolean }) {
+  const { currPage, lastPage, goToPage, small } = props;
   const elems = getPageItems(currPage, lastPage);
 
   return (
-    <Pagination>
+    <Pagination className={props.className}>
       <PaginationContent>
         {elems.map((elem, idx) => {
-          if (elem === 'ellipsis') return <PaginationEllipsis key={'ellipsis' + idx} />
+          if (elem === 'ellipsis') return <PaginationEllipsis key={'ellipsis' + idx} className={small ? 'size-6 [&_svg]:size-3' : undefined} />
         
           return (
             <PaginationItem key={String(elem) + String(idx)}>
               <PaginationLink 
+                size={small ? 'icon-xs' : 'icon'}
+                className={small ? 'text-xs' : undefined}
                 isActive={elem === currPage} 
                 onClick={() => goToPage(elem)}
               >
@@ -201,7 +203,7 @@ export function Posts() {
         :
         <>
           <div className='self-start'>
-            <Pages currPage={currPage} lastPage={lastPage} goToPage={goToPage} />
+            <Pages small currPage={currPage} lastPage={lastPage} goToPage={goToPage} />
           </div>
           <div className='flex flex-col items-start gap-4'>
             {posts.map((p) => 

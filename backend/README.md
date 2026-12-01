@@ -17,7 +17,9 @@ uv run --env-file=.env.test pytest
 To initialise server database
 ```bash
 createdb forum
-psql -d forum -v ON_ERROR_STOP=1 -f migrations/001.up.sql
+psql -d forum -v ON_ERROR_STOP=1 \
+-f migrations/001.up.sql \
+migrations/001.init.sql
 ```
 
 To initialise test database:

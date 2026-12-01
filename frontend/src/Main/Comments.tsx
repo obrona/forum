@@ -13,6 +13,7 @@ interface DisplayCommentProp {
   post_id: number;
   comment: Comment;
   switchToEdit(): void;
+  isLevel0: boolean;
 }
 
 function DisplayComment(prop: DisplayCommentProp) {
@@ -26,25 +27,25 @@ function DisplayComment(prop: DisplayCommentProp) {
   const canEdit = user_id === auth.user?.id;
 
   return (
-    <div className='m-0 p-0'>
-      <Card>
-        <div className='flex items-center justify-between'>
-          <h4>{username}</h4>
-          {canEdit && (
-            <Button size='icon-xs' variant='ghost'>
-              <Pencil />
-            </Button>
-          )}
-        </div>
-        <p className='text-sm'>
-          {content}
-        </p>
-        <div className='flex items-center justify-between'>
-          <Button size='xs' variant='ghost' className='opacity-50'>reply</Button>
-          <Button size='xs' variant='ghost' className='opacity-50' onClick={() => setShowComment(t => !t)}>comments</Button>
-        </div>
-      </Card>
-      {showComment && <Comments post_id={post_id} parent_comment_id={comment.id} />}
+    <div className='flex flex-col w-full max-w-200'>
+      <div className='group flex items-center gap-1'>
+        <div className='text-xs'>{auth.user?.username}</div>
+        <Button size='xs' variant='ghost' className='opacity-0 group-hover:opacity-100 focus-visible:opacity-100'>
+          <Pencil />
+        </Button>
+      </div>
+
+      <p className='text-sm'>{comment.content}</p>
+      
+      <div className='flex items-center gap-2'>
+        <Button size='xs' variant='ghost' className='opacity-50 p-0'>
+          reply
+        </Button>
+        <Button size='xs' variant='ghost' className='opacity-50 p-0' onClick={() => setShowComment(t => !t)}>
+          comments
+        </Button>
+      </div>
+      {showComment && <Comments post_id={post_id} parent_comment_id={comment.id} isLevel0={false} />}
     </div>
   )
 }
@@ -52,49 +53,44 @@ function DisplayComment(prop: DisplayCommentProp) {
 interface CommentProp {
   post_id: number;
   comment: Comment;
+  isLevel0: boolean;
 }
 
 function Comment(props: CommentProp) {
   const { post_id, comment } = props;
 
   const [_, setEdit] = useState<boolean>(false);
-  return <DisplayComment post_id={post_id} comment={comment} switchToEdit={() => setEdit(true)} />
+  return <DisplayComment post_id={post_id} comment={comment} switchToEdit={() => setEdit(true)} isLevel0={false} />
 }
 
 interface CommentsProp{
   post_id: number;
   parent_comment_id: number | null;
+  isLevel0: boolean;
 }
 
 export function Comments(props: CommentsProp) {
-  const { post_id, parent_comment_id } = props
+  const { post_id, parent_comment_id, isLevel0 } = props
   const { currPage, lastPage, comments, setCurrPage } = useComments(post_id, parent_comment_id, null);
 
   const empty = lastPage === 1 && comments.length === 0;
 
+  const border = !isLevel0 ? 'border-gray-400 border-l ml-2 pl-6 ' : '';
+
   if (empty) {
     return (
-      <div className="flex flex-col items-center">
-        <Ghost className='opacity-45' size={40} />
-        <div className='opacity-35'>no replies yet...</div>
+      <div className={border + 'text-xs'}>
+        <div className='opacity-40'>no replies yet...</div>
       </div>
     )
   }
 
   return (
-    <div className='flex gap-4'>
-      <div className='self-stretch w-0.5 bg-gray-600'></div>
-      <div className='flex flex-col items-start gap-2'>
-        <div>
-          <Pages currPage={currPage} lastPage={lastPage} goToPage={setCurrPage} />
-        </div>
-
-        <div className='flex flex-col items-start gap-2'>
-          {
-            comments.map(c => <Comment key={c.id} post_id={post_id} comment={c} />)
-          }
-        </div>
-      </div>
+    <div className={border + 'flex flex-col gap-1'}>
+      <Pages small className='mx-0 w-auto justify-start' currPage={currPage} lastPage={lastPage} goToPage={setCurrPage} />
+      {
+        comments.map(c => <Comment post_id={post_id} comment={c} isLevel0={false} />)
+      }
     </div>
   )
 }
@@ -122,7 +118,7 @@ export function PostAndComments() {
           :
           <>
             <PostCard post={post} editPost={update_single_post} linkToComments={false} />
-            <Comments post_id={post_id} parent_comment_id={null} />
+            <Comments post_id={post_id} parent_comment_id={null} isLevel0={true} />
           </>
       }
     </div>
