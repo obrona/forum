@@ -38,7 +38,7 @@ function DisplayPostCard(prop: DisplayPostCardProp) {
   return (
     <Card className="px-2 py-1 gap-1 w-full max-w-240 group" ref={(toFocus) ? postRef : undefined}>
       <div className="flex items-center justify-between">
-        <h4>{username}</h4>
+        <span className='text-xs'>{post.username}</span>
         {canEdit && (
           <Button className='opacity-0 group-hover:opacity-100' size='icon-xs' variant='ghost' onClick={switchToEdit}>
             <Pencil />
@@ -76,7 +76,7 @@ function EditPostCard(prop: EditPostCardProp) {
 
   return (
     <Card className='px-2 py-1 gap-1 w-full max-w-240'>
-      <h4 className='mr-auto'>{post.username}</h4>
+      <span className='text-xs font-medium'>{post.username}</span>
       <Textarea value={content} onChange={e => setContent(e.target.value)} />
       <div className='flex items-center justify-end w-full gap-2'>
         <Button 

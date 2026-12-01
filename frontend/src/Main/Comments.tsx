@@ -1,6 +1,5 @@
 import { AuthContext } from "@/Auth/Auth";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { useComments, useSinglePost, type Comment } from "@/hooks/useComments";
 import { useContext, useState } from "react";
 import { Pages, PostCard } from "./Posts";
