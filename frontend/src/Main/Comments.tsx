@@ -5,18 +5,19 @@ import { useContext, useState } from "react";
 import { Pages, PostCard } from "./Posts";
 import { Ghost, Pencil } from "lucide-react";
 import { useParams } from "react-router";
+import { Textarea } from "@/components/ui/textarea";
 
 
 
-interface DisplayCommentProp {
+interface CommentProp {
   post_id: number;
   comment: Comment;
-  switchToEdit(): void;
   isLevel0: boolean;
+  updateComment(comment_id: number, content: string, token: string): Promise<boolean>;
 }
 
-function DisplayComment(prop: DisplayCommentProp) {
-  const { post_id, comment } = prop;
+function Comment(props: CommentProp) {
+  const { post_id, comment, updateComment } = props;
   const { content, user_id, username } = comment;
 
   const [showComment, setShowComment] = useState<boolean>(false);
@@ -25,18 +26,52 @@ function DisplayComment(prop: DisplayCommentProp) {
 
   const canEdit = user_id === auth.user?.id;
 
+  const [loading, setLoading] = useState<boolean>(false);
+  const [edit, setEdit] = useState<boolean>(false);
+  const [editContent, setEditContent] = useState<string>(content);
+
+  async function onUpdateComment() {
+    setLoading(true);
+    try {
+      if (await updateComment(comment.id, editContent, auth.token)) setEdit(false);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function startEdit() {
+    setEditContent(content);
+    setEdit(true);
+  }
+
+  
   return (
     <div className='flex flex-col w-full max-w-200'>
       <div className='group flex items-center gap-1'>
         <div className='text-xs'>{username}</div>
         {canEdit && 
-          <Button size='xs' variant='ghost' className='opacity-0 group-hover:opacity-100 focus-visible:opacity-100'>
+          <Button 
+            size='xs' 
+            variant='ghost' 
+            className='opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+            onClick={() => edit ? setEdit(false) : startEdit()}
+          >
             <Pencil />
           </Button>
         } 
       </div>
-
-      <p className='text-sm'>{content}</p>
+      
+      {!edit ?
+        <p className='text-sm'>{content}</p>
+        :
+        <>
+          <Textarea value={editContent} onChange={e => setEditContent(e.target.value)} />
+          <div className='self-end flex items-center gap-1 mt-1'>
+            <Button size='xs' disabled={loading} onClick={onUpdateComment}>submit</Button>
+            <Button size='xs' variant='outline' disabled={loading} onClick={() => setEdit(false)}>cancel</Button>
+          </div>
+        </>
+      }
       
       <div className='flex items-center gap-2'>
         <Button size='xs' variant='ghost' className='opacity-50 p-0'>
@@ -51,18 +86,6 @@ function DisplayComment(prop: DisplayCommentProp) {
   )
 }
 
-interface CommentProp {
-  post_id: number;
-  comment: Comment;
-  isLevel0: boolean;
-}
-
-function Comment(props: CommentProp) {
-  const { post_id, comment } = props;
-
-  const [_, setEdit] = useState<boolean>(false);
-  return <DisplayComment post_id={post_id} comment={comment} switchToEdit={() => setEdit(true)} isLevel0={false} />
-}
 
 interface CommentsProp{
   post_id: number;
@@ -72,7 +95,7 @@ interface CommentsProp{
 
 export function Comments(props: CommentsProp) {
   const { post_id, parent_comment_id, isLevel0 } = props
-  const { currPage, lastPage, comments, setCurrPage } = useComments(post_id, parent_comment_id, null);
+  const { currPage, lastPage, comments, setCurrPage, updateComment } = useComments(post_id, parent_comment_id, null);
 
   const empty = lastPage === 1 && comments.length === 0;
 
@@ -90,7 +113,7 @@ export function Comments(props: CommentsProp) {
     <div className={border + 'flex flex-col gap-1'}>
       <Pages small className='mx-0 w-auto justify-start' currPage={currPage} lastPage={lastPage} goToPage={setCurrPage} />
       {
-        comments.map(c => <Comment post_id={post_id} comment={c} isLevel0={false} />)
+        comments.map(c => <Comment key={c.id} post_id={post_id} comment={c} isLevel0={false} updateComment={updateComment} />)
       }
     </div>
   )

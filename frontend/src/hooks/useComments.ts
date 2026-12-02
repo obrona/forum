@@ -21,6 +21,13 @@ interface GetCommentReply {
   comments: Comment[];
 }
 
+interface UpdateCommentReply {
+  post_id: number;
+  parent_comment_id: number | null;
+  page: number;
+  comment: Comment;
+}
+
 async function getComments(
   post_id: number, 
   parent_comment_id: number | null, 
@@ -77,11 +84,28 @@ export function useComments(post_id: number, parent_comment_id: number | null, p
 
   useEffect(() => setRequestedPage(page), [page]);
 
+  async function updateComment(comment_id: number, content: string, token: string): Promise<boolean> {
+    try {
+      const resp = await api.patch<UpdateCommentReply>(
+        '/comments',
+        { comment_id, content },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      const updated = resp.data.comment;
+      setComments(prev => prev.map(c => c.id === updated.id ? updated : c));
+      return true;
+    } catch (err) {
+      toast(getErrorMessage(err));
+      return false;
+    }
+  }
+
   return {
     currPage,
     lastPage,
     comments,
     setCurrPage: setRequestedPage,
+    updateComment,
   }
 }
 

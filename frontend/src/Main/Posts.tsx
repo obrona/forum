@@ -80,7 +80,7 @@ function EditPostCard(prop: EditPostCardProp) {
       <Textarea value={content} onChange={e => setContent(e.target.value)} />
       <div className='flex items-center justify-end w-full gap-2'>
         <Button 
-          size='sm'
+          size='xs'
           disabled={loading} 
           onClick={onSubmit}
         >
@@ -88,7 +88,7 @@ function EditPostCard(prop: EditPostCardProp) {
           Submit
         </Button>
         <Button 
-          size='sm'
+          size='xs'
           variant='outline' 
           onClick={switchToDisplay} 
           disabled={loading}
