@@ -193,7 +193,7 @@ export function Posts() {
   }
 
   return (
-    <div className='h-full w-full flex flex-col pl-12 pt-16 gap-1'>
+    <div className='h-full w-full flex flex-col pl-12 pt-10 gap-1'>
       <h2>{topic}</h2>
       {noPostsAtAll ? 
         <>

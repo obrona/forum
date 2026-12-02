@@ -65,5 +65,9 @@ class PubSub[K: Hashable, V]:
 
 # key: (topic_id, page)
 PostPubSub = PubSub[tuple[int, int], Post]
+
 # key: (post_id, parent_comment_id, page)
 CommentPubSub = PubSub[tuple[int, int | None, int], Comment]
+
+# key: (post_id)
+SinglePostPubSub = PubSub[int, Post]

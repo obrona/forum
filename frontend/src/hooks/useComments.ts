@@ -217,6 +217,8 @@ export async function get_post(token: string, post_id: number, signal?: AbortSig
 export function useSinglePost(post_id: number) {
   const [post, setPost] = useState<Post | null>(null);
   const auth = useContext(AuthContext);
+  const [reload, setReload] = useState<boolean>(false);
+
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -227,19 +229,70 @@ export function useSinglePost(post_id: number) {
       })
     
     return () => ctrl.abort();
-  }, [post_id]);
+  }, [auth.token, post_id, reload]);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const url = `${import.meta.env.VITE_BACKEND_URL}/comments-post/${post_id}/stream?`
+
+    fetchEventSource(url, 
+      {
+        signal: ctrl.signal,
+        headers: { Authorization: `Bearer ${auth.token}` },
+        openWhenHidden: true,
+
+        async onopen(response: Response) {
+        // server sends "text/event-stream; charset=utf-8", so don't compare exactly
+          if (response.ok && response.headers.get('content-type')?.startsWith(EventStreamContentType)) {
+            return; // everything's good
+          } else if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+            // client-side errors are usually non-retriable:
+            toast('post stream fatal error');
+            throw new FatalError();
+          } else {
+            toast('post stream retriable error');
+            throw new RetriableError();
+          }
+        },
+
+        onmessage(ev: EventSourceMessage) {
+          if (ev.event === 'resync') {
+            setReload(r => !r);
+          } else if (ev.event === 'update') {
+            const new_post: Post = JSON.parse(ev.data);
+            setPost(post => {
+              if (post === null || new Date(new_post.updated_at) > new Date(post.updated_at)) return new_post;
+              return post;
+            })
+            
+          }
+        },
+
+        onclose() {
+          // if the server closes the connection unexpectedly, retry:
+          throw new RetriableError();
+        },
+
+        onerror(err) {
+          if (err instanceof FatalError) {
+            throw err; // rethrow to stop the operation
+          } else {
+            // do nothing to automatically retry. You can also
+            // return a specific retry interval here.
+          }
+        }
+      }
+    )
+
+    return () => ctrl.abort();
+  }, [auth.token, post_id])
 
   async function update_single_post(post_id: number, content: string): Promise<boolean> {
     try {
       const resp = await api.patch<UpdatePostReply>(
           '/posts', 
-        {
-          post_id,
-          content,
-        }, 
-        {
-          headers: { Authorization: `Bearer ${auth.token}` }
-        }
+        { post_id, content }, 
+        { headers: { Authorization: `Bearer ${auth.token}` } }
       );
 
       const data = resp.data;

@@ -28,6 +28,7 @@ app.add_middleware(
 
 postsPubSub = pubsub.PostPubSub()
 commentsPubSub = pubsub.CommentPubSub()
+singlePostSubSub = pubsub.SinglePostPubSub()
 
 bearer = HTTPBearer()
 async def get_current_user_from_token(creds: HTTPAuthorizationCredentials = Depends(bearer)):
@@ -151,8 +152,10 @@ async def get_post(post_id: int, user_id: int = Depends(get_current_user_from_to
 @app.post('/posts')
 async def create_post(info: CreatePostInfo, user_id: int = Depends(get_current_user_from_token)) -> dict:
     res = await db.create_post(info.topic_id, user_id, info.content)
+    
     post = dict_to_dataclass(pubsub.Post, res['post'])
     postsPubSub.pub((res['topic_id'], res['page']), post)
+    
     return res
 
 
@@ -164,6 +167,8 @@ async def update_post(info: UpdatePostInfo, user_id: int = Depends(get_current_u
 
     post = dict_to_dataclass(pubsub.Post, res['post'])
     postsPubSub.pub((res['topic_id'], res['page']), post)
+    singlePostSubSub.pub(post.id, post)
+    
     return res
 
 
@@ -193,6 +198,19 @@ async def get_comments(post_id: int, parent_comment_id: int | None = None, page:
 @app.get('/comments/{post_id}/stream', response_class=EventSourceResponse)
 async def stream_comment_updates(post_id: int, page: int, parent_comment_id: int | None = None, user_id: int = Depends(get_current_user_from_token)):
     with commentsPubSub.sub((post_id, parent_comment_id, page)) as q:
+        while True:
+            update = await q.get()
+
+            if update is pubsub.RESYNC:
+                event = 'resync'
+            else:
+                event = 'update'
+
+            yield ServerSentEvent(data=update, event=event)
+
+@app.get('/comments-post/{post_id}/stream', response_class=EventSourceResponse)
+async def stream_comment_post_updates(post_id: int, user_id: int = Depends(get_current_user_from_token)):
+    with singlePostSubSub.sub(post_id) as q:
         while True:
             update = await q.get()
 

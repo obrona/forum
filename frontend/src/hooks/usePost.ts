@@ -139,13 +139,8 @@ export function usePost(topic_id: number, page: number | null) {
     try {
       const resp = await api.patch<UpdatePostReply>(
           '/posts', 
-        {
-          post_id,
-          content,
-        }, 
-        {
-          headers: { Authorization: `Bearer ${auth.token}` }
-        }
+        { post_id, content }, 
+        { headers: { Authorization: `Bearer ${auth.token}` } }
       );
 
       const data = resp.data;
