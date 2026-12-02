@@ -27,8 +27,8 @@ export interface UpdatePostReply {
   post: Post;
 }
 
-class RetriableError extends Error {}
-class FatalError extends Error {}
+export class RetriableError extends Error {}
+export class FatalError extends Error {}
 
 async function get_posts(token: string, topic_id: number, page: number | null, signal?: AbortSignal): Promise<PostReply | null> {
   try {

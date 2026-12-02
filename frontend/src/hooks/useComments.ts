@@ -2,8 +2,9 @@ import { AuthContext } from "@/Auth/Auth";
 import { useContext, useEffect, useRef, useState } from "react";
 import { api, getErrorMessage } from "./api";
 import { toast } from "sonner";
-import { type Post, type UpdatePostReply } from "./usePost";
+import { FatalError, RetriableError, type Post, type UpdatePostReply } from "./usePost";
 import axios from "axios";
+import { fetchEventSource, type EventSourceMessage, EventStreamContentType} from "@microsoft/fetch-event-source";
 
 export interface Comment {
   id: number;
@@ -76,7 +77,6 @@ export async function createComment(post_id: number, parent_comment_id: number |
   }
 }
 
-// TODO add stream listening for comment page updates.
 // Holds one page of comments. Nothing is fetched until goToPage is called:
 // the caller decides when to load and which page to show.
 export function useComments(post_id: number, parent_comment_id: number | null) {
@@ -90,6 +90,67 @@ export function useComments(post_id: number, parent_comment_id: number | null) {
 
   // abort an in-flight fetch on unmount
   useEffect(() => () => ctrlRef.current?.abort(), []);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const url= `${import.meta.env.VITE_BACKEND_URL}/comments/${post_id}/stream?page=${currPage}` 
+      + (parent_comment_id !== null ? `&parent_comment_id=${parent_comment_id}` : '');
+
+    fetchEventSource(url, {
+      signal: ctrl.signal,
+      headers: { Authorization: `Bearer ${auth.token}` },
+      openWhenHidden: true,
+
+      async onopen(response: Response) {
+        // server sends "text/event-stream; charset=utf-8", so don't compare exactly
+        if (response.ok && response.headers.get('content-type')?.startsWith(EventStreamContentType)) {
+            return; // everything's good
+        } else if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+            // client-side errors are usually non-retriable:
+            toast('post stream fatal error');
+            throw new FatalError();
+        } else {
+            toast('post stream retriable error');
+            throw new RetriableError();
+        }
+      },
+
+      onmessage(ev: EventSourceMessage) {
+        if (ev.event === 'resync') {
+          goToPage(currPage);
+        } else if (ev.event === 'update') {
+          const comment_to_update: Comment = JSON.parse(ev.data);
+          setComments(prev => {
+            const idx = prev.findIndex(c => c.id === comment_to_update.id);
+            if (idx === -1) {
+              // new comment so add it in id order
+              return [...prev, comment_to_update].sort((a, b) => a.id - b.id);
+            }
+            if (new Date(prev[idx].updated_at) >= new Date(comment_to_update.updated_at)) return prev;
+            return [...prev.slice(0, idx), comment_to_update, ...prev.slice(idx + 1)];
+          });
+        }
+      },
+
+      onclose() {
+        // if the server closes the connection unexpectedly, retry:
+        throw new RetriableError();
+      },
+
+      onerror(err) {
+        if (err instanceof FatalError) {
+          throw err; // rethrow to stop the operation
+        } else {
+          // do nothing to automatically retry. You can also
+          // return a specific retry interval here.
+        }
+      }
+
+    })
+
+    return () => ctrl.abort();
+
+  }, [auth.token, post_id, parent_comment_id, currPage])
 
   // Fetch a page and show it; null means the last page.
   // Always fetches, even if that page is already shown, so it also works as a refresh.

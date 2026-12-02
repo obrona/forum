@@ -75,6 +75,7 @@ function Comment(props: CommentProp) {
   }
 
   function toggleReplies() {
+    replies.goToPage(null);
     setShowReplies(t => !t);
   }
 
