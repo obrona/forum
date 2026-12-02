@@ -1,12 +1,41 @@
 import { AuthContext } from "@/Auth/Auth";
 import { Button } from "@/components/ui/button";
-import { useComments, useSinglePost, type Comment, createComment } from "@/hooks/useComments";
-import { useContext, useState } from "react";
+import { Spinner } from "@/components/ui/spinner";
+import { useComments, useSinglePost, type Comment, type CommentsState, createComment } from "@/hooks/useComments";
+import { useContext, useEffect, useState } from "react";
 import { Pages, PostCard } from "./Posts";
 import { Ghost, Pencil } from "lucide-react";
 import { useParams } from "react-router";
 import { Textarea } from "@/components/ui/textarea";
 
+
+
+interface ReplyBoxProp {
+  // returns true on success; the box then clears itself
+  onSubmit(content: string): Promise<boolean>;
+}
+
+function ReplyBox(props: ReplyBoxProp) {
+  const [content, setContent] = useState<string>('');
+  const [loading, setLoading] = useState<boolean>(false);
+
+  async function submit() {
+    setLoading(true);
+    const ok = await props.onSubmit(content);
+    setLoading(false);
+    if (ok) setContent('');
+  }
+
+  return (
+    <>
+      <Textarea value={content} onChange={e => setContent(e.target.value)} />
+      <Button className='self-end mt-1' size='xs' disabled={loading || content.trim() === ''} onClick={submit}>
+        {loading && <Spinner />}
+        submit
+      </Button>
+    </>
+  )
+}
 
 
 interface CommentProp {
@@ -20,21 +49,18 @@ function Comment(props: CommentProp) {
   const { post_id, comment, updateComment } = props;
   const { id, content, user_id, username } = comment;
 
-  const [showComment, setShowComment] = useState<boolean>(false);
-
   const auth = useContext(AuthContext);
-
   const canEdit = user_id === auth.user?.id;
 
   const [loading, setLoading] = useState<boolean>(false);
   const [edit, setEdit] = useState<boolean>(false);
   const [editContent, setEditContent] = useState<string>(content);
 
-  const [replyLoading, setReplyLoading] = useState<boolean>(false);
   const [reply, setReply] = useState<boolean>(false);
-  const [replyContent, setReplyContent] = useState<string>('');
-  const [page, setPage] = useState<number | undefined>(undefined);
-  const [reloadReplies, setReloadReplies] = useState<boolean>(false);
+
+  // this comment owns the list of its replies
+  const replies = useComments(post_id, id);
+  const [showReplies, setShowReplies] = useState<boolean>(false);
 
   async function onUpdateComment() {
     setLoading(true);
@@ -48,36 +74,37 @@ function Comment(props: CommentProp) {
     setEdit(true);
   }
 
-  async function onReply() {
-    setReplyLoading(true);
-    const res = await createComment(post_id, id, replyContent, auth.token);
-    if (res) {
-      setReply(false);
-      setReplyContent('');
-      setShowComment(true);
-      setPage(res);
-      setReloadReplies(t => !t);
-    }
-    setReplyLoading(false);
+  function toggleReplies() {
+    setShowReplies(t => !t);
   }
 
-  
+  async function onReply(replyContent: string): Promise<boolean> {
+    const page = await createComment(post_id, id, replyContent, auth.token);
+    if (page === null) return false;
+
+    setReply(false);
+    setShowReplies(true);
+    replies.goToPage(page);   // show the page the new reply is on
+    return true;
+  }
+
+
   return (
     <div className='flex flex-col w-full max-w-200'>
       <div className='group flex items-center gap-1'>
         <div className='text-xs'>{username}</div>
-        {canEdit && 
-          <Button 
-            size='xs' 
-            variant='ghost' 
+        {canEdit &&
+          <Button
+            size='xs'
+            variant='ghost'
             className='opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
             onClick={() => edit ? setEdit(false) : startEdit()}
           >
             <Pencil />
           </Button>
-        } 
+        }
       </div>
-      
+
       {!edit ?
         <p className='text-sm'>{content}</p>
         :
@@ -89,48 +116,32 @@ function Comment(props: CommentProp) {
           </div>
         </>
       }
-      
+
       <div className='flex items-center gap-2'>
-        <Button size='xs' variant='ghost' className='opacity-50 p-0' disabled={replyLoading} onClick={() => setReply(t => !t)}>
+        <Button size='xs' variant='ghost' className='opacity-50 p-0' onClick={() => setReply(t => !t)}>
           {!reply ? 'reply' : 'cancel'}
         </Button>
-        <Button size='xs' variant='ghost' className='opacity-50 p-0' onClick={() => setShowComment(t => !t)}>
+        <Button size='xs' variant='ghost' className='opacity-50 p-0' onClick={toggleReplies}>
           comments
         </Button>
       </div>
 
-      {reply && 
-        <>
-          <Textarea value={replyContent} onChange={e => setReplyContent(e.target.value)} />
-          <Button className='self-end mt-1' size='xs' disabled={replyLoading} onClick={onReply}>submit</Button>
-        </>
-      }
+      {reply && <ReplyBox onSubmit={onReply} />}
 
-      {showComment && 
-        <Comments 
-          post_id={post_id} 
-          parent_comment_id={comment.id} 
-          page={page} 
-          isLevel0={false} 
-          reload={reloadReplies} 
-        />
-      }
+      {showReplies && <CommentList post_id={post_id} isLevel0={false} {...replies} />}
     </div>
   )
 }
 
 
-interface CommentsProp{
+// Only renders; the parent owns the data (via useComments) and passes it in.
+interface CommentListProp extends CommentsState {
   post_id: number;
-  parent_comment_id: number | null;
-  page?: number;
   isLevel0: boolean;
-  reload: boolean;
 }
 
-export function Comments(props: CommentsProp) {
-  const { post_id, parent_comment_id, isLevel0, page, reload } = props
-  const { currPage, lastPage, comments, setCurrPage, updateComment } = useComments(post_id, parent_comment_id, page || null, reload);
+function CommentList(props: CommentListProp) {
+  const { post_id, isLevel0, currPage, lastPage, comments, goToPage, updateComment } = props;
 
   const empty = lastPage === 1 && comments.length === 0;
 
@@ -146,15 +157,15 @@ export function Comments(props: CommentsProp) {
 
   return (
     <div className={border + 'flex flex-col gap-1'}>
-      <Pages small className='mx-0 w-auto justify-start' currPage={currPage} lastPage={lastPage} goToPage={setCurrPage} />
+      <Pages small className='mx-0 w-auto justify-start' currPage={currPage} lastPage={lastPage} goToPage={goToPage} />
       {
-        comments.map(c => 
-          <Comment 
-            key={c.id} 
-            post_id={post_id} 
-            comment={c} 
-            isLevel0={false} 
-            updateComment={updateComment} 
+        comments.map(c =>
+          <Comment
+            key={c.id}
+            post_id={post_id}
+            comment={c}
+            isLevel0={false}
+            updateComment={updateComment}
           />
         )
       }
@@ -169,12 +180,25 @@ export function PostAndComments() {
   const { postId } = useParams<{ postId: string }>();
   const post_id = Number.isNaN(Number(postId)) ? 0 : Number(postId);
 
+  const auth = useContext(AuthContext);
   const { post, update_single_post } = useSinglePost(post_id);
 
+  // top-level comments on the post
+  const topLevel = useComments(post_id, null);
+  const [reply, setReply] = useState<boolean>(false);
+
+  useEffect(() => { topLevel.goToPage(null); }, [post_id]);
+
+  async function onReply(content: string): Promise<boolean> {
+    const page = await createComment(post_id, null, content, auth.token);
+    if (page === null) return false;
+
+    setReply(false);
+    topLevel.goToPage(page);
+    return true;
+  }
+
   const noPost = post === null;
-
-  const [reloadReplies, setReloadReplies] = useState<boolean>(false);
-
 
   return (
     <div className='h-full w-full flex flex-col pl-12 pt-16 gap-1'>
@@ -187,11 +211,14 @@ export function PostAndComments() {
           :
           <>
             <PostCard post={post} editPost={update_single_post} linkToComments={false} />
-            <Comments post_id={post_id} parent_comment_id={null} isLevel0={true} reload={reloadReplies} />
+            <Button className='self-start opacity-50' size='xs' variant='ghost' onClick={() => setReply(t => !t)}>
+              {!reply ? 'reply' : 'cancel'}
+            </Button>
+            {reply && <div className='flex flex-col w-full max-w-240'><ReplyBox onSubmit={onReply} /></div>}
+            <CommentList post_id={post_id} isLevel0={true} {...topLevel} />
           </>
       }
     </div>
   )
 
 }
-

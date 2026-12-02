@@ -1,5 +1,5 @@
 import { AuthContext } from "@/Auth/Auth";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { api, getErrorMessage } from "./api";
 import { toast } from "sonner";
 import { type Post, type UpdatePostReply } from "./usePost";
@@ -65,7 +65,7 @@ export async function createComment(post_id: number, parent_comment_id: number |
     const res = await api.post<CreateCommentReply>(
       '/comments',
       { post_id, parent_comment_id, content },
-      { headers: { Authorization: `Bearer ${token} `}},
+      { headers: { Authorization: `Bearer ${token}` }},
     );
 
     const data = res.data;
@@ -77,30 +77,34 @@ export async function createComment(post_id: number, parent_comment_id: number |
 }
 
 // TODO add stream listening for comment page updates.
-export function useComments(post_id: number, parent_comment_id: number | null, page: number | null, reload: boolean) {
+// Holds one page of comments. Nothing is fetched until goToPage is called:
+// the caller decides when to load and which page to show.
+export function useComments(post_id: number, parent_comment_id: number | null) {
+  // page being shown, as reported by the server
   const [currPage, setCurrPage] = useState<number>(1);
   const [lastPage, setLastPage] = useState<number>(1);
-  // page to request from the backend; null means the last page
-  const [requestedPage, setRequestedPage] = useState<number | null>(page);
   const [comments, setComments] = useState<Comment[]>([]);
-  
+
   const auth = useContext(AuthContext);
+  const ctrlRef = useRef<AbortController | null>(null);
 
-  useEffect(() => {
+  // abort an in-flight fetch on unmount
+  useEffect(() => () => ctrlRef.current?.abort(), []);
+
+  // Fetch a page and show it; null means the last page.
+  // Always fetches, even if that page is already shown, so it also works as a refresh.
+  async function goToPage(page: number | null) {
+    ctrlRef.current?.abort();
     const ctrl = new AbortController();
-    getComments(post_id, parent_comment_id, requestedPage, auth.token, ctrl.signal)
-      .then(data => {
-        if (data === null) return;
+    ctrlRef.current = ctrl;
 
-        setCurrPage(data.page);
-        setLastPage(data.total_pages);
-        setComments(data.comments);
-      });
-    
-    return () => ctrl.abort();
-  }, [post_id, parent_comment_id, requestedPage, reload]);
+    const data = await getComments(post_id, parent_comment_id, page, auth.token, ctrl.signal);
+    if (data === null || ctrl.signal.aborted) return;
 
-  useEffect(() => setRequestedPage(page), [page]);
+    setCurrPage(data.page);
+    setLastPage(data.total_pages);
+    setComments(data.comments);
+  }
 
   async function updateComment(comment_id: number, content: string): Promise<boolean> {
     try {
@@ -122,10 +126,12 @@ export function useComments(post_id: number, parent_comment_id: number | null, p
     currPage,
     lastPage,
     comments,
-    setCurrPage: setRequestedPage,
+    goToPage,
     updateComment,
   }
 }
+
+export type CommentsState = ReturnType<typeof useComments>;
 
 
 
