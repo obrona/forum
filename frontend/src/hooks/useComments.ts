@@ -28,6 +28,8 @@ interface UpdateCommentReply {
   comment: Comment;
 }
 
+type CreateCommentReply = UpdateCommentReply;
+
 async function getComments(
   post_id: number, 
   parent_comment_id: number | null, 
@@ -58,8 +60,24 @@ async function getComments(
   }
 }
 
+export async function createComment(post_id: number, parent_comment_id: number | null, content: string, token: string) {
+  try {
+    const res = await api.post<CreateCommentReply>(
+      '/comments',
+      { post_id, parent_comment_id, content },
+      { headers: { Authorization: `Bearer ${token} `}},
+    );
+
+    const data = res.data;
+    return data.page;
+  } catch (err) {
+    toast(getErrorMessage(err));
+    return null;
+  }
+}
+
 // TODO add stream listening for comment page updates.
-export function useComments(post_id: number, parent_comment_id: number | null, page: number | null) {
+export function useComments(post_id: number, parent_comment_id: number | null, page: number | null, reload: boolean) {
   const [currPage, setCurrPage] = useState<number>(1);
   const [lastPage, setLastPage] = useState<number>(1);
   // page to request from the backend; null means the last page
@@ -80,16 +98,16 @@ export function useComments(post_id: number, parent_comment_id: number | null, p
       });
     
     return () => ctrl.abort();
-  }, [post_id, parent_comment_id, requestedPage]);
+  }, [post_id, parent_comment_id, requestedPage, reload]);
 
   useEffect(() => setRequestedPage(page), [page]);
 
-  async function updateComment(comment_id: number, content: string, token: string): Promise<boolean> {
+  async function updateComment(comment_id: number, content: string): Promise<boolean> {
     try {
       const resp = await api.patch<UpdateCommentReply>(
         '/comments',
         { comment_id, content },
-        { headers: { Authorization: `Bearer ${token}` } }
+        { headers: { Authorization: `Bearer ${auth.token}` } }
       );
       const updated = resp.data.comment;
       setComments(prev => prev.map(c => c.id === updated.id ? updated : c));
