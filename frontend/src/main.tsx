@@ -11,6 +11,7 @@ import { Topics } from './Main/Topics'
 import { Posts } from './Main/Posts'
 import { AddPost } from './Main/AddPost'
 import { PostAndComments } from './Main/Comments'
+import { MyPosts } from './Main/MyPosts'
  
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -24,7 +25,7 @@ createRoot(document.getElementById('root')!).render(
               <Route index element={<Topics />} />
               <Route path='posts/:topicId/:topic' element={<Posts />} />
               <Route path='add-post' element={<AddPost />} />
-              <Route path='my-posts' element={<div>My Posts</div>} />
+              <Route path='my-posts' element={<MyPosts />} />
               <Route path='comments/:postId' element={<PostAndComments />} />
             </Route>
           </Route>

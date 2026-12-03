@@ -73,7 +73,11 @@ function AppSidebar() {
         <SidebarGroup>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton tooltip={'Add post'} isActive={isActive('my-posts')}>
+              <SidebarMenuButton 
+                tooltip={'Add post'} 
+                isActive={isActive('my-posts')}
+                onClick={() => navigate('/main/my-posts')}
+              >
                 <UserRoundPen />
                 <span>My posts</span>
               </SidebarMenuButton>
