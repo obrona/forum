@@ -134,10 +134,16 @@ async def get_topics(user_id: int = Depends(get_current_user_from_token)) -> lis
     return await db.get_all_topics()
 
 
+
+
+@app.get('/my-posts/cursor')
+async def cursor_get_posts(order: Literal['asc', 'desc'] = 'desc', cursor: int | None = None, user_id=Depends(get_current_user_from_token)):
+    return await db.cursor_get_posts(user_id, order, cursor)
+
+
 @app.get('/posts/{topic_id}')
 async def get_posts(topic_id: int, page: int | None = None, user_id: int = Depends(get_current_user_from_token)) -> dict:
     return await db.get_posts(topic_id, page)
-
 
 
 # singular path: /posts/{id} is already get_posts by topic_id.

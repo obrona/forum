@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Any
+from typing import Any, Literal
 from dataclasses import fields
 
 class NewAccountInfo(BaseModel):

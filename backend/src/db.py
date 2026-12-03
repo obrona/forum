@@ -6,6 +6,8 @@ from psycopg_pool import AsyncConnectionPool
 
 import math
 
+from typing import Literal
+
 DATABASE_URL = os.environ["DATABASE_URL"]
 
 # open=False: the pool is opened in the FastAPI lifespan, not at import time.
@@ -83,6 +85,9 @@ async def get_all_topics() -> list[dict]:
             'SELECT id, content from topics'
         )
         return await cur.fetchall()
+
+
+
 
 
 POSTS_PER_PAGE = 10
@@ -218,6 +223,53 @@ async def get_post_page(topic_id: int, post_id: int) -> int:
         cnt = (await cur.fetchone())['n']
         page = math.ceil(cnt / POSTS_PER_PAGE)
         return page
+
+
+type SortOrder = Literal['asc', 'desc']
+
+CURSOR_POST_PER_PAGE = 20
+
+# Keyset pagination over a user's posts, ordered by post id.
+# cursor is the id of the last post the client has seen (None = start from the beginning/end).
+# returns {posts, next_cursor}; next_cursor is None when there are no more posts.
+async def cursor_get_posts(user_id: int, order: SortOrder = 'desc', cursor: int | None = None) -> dict:
+    # Only these fixed strings are interpolated into the SQL; all values go through params.
+    if order == 'asc':
+        direction, cmp = 'ASC', '>'
+    else:
+        direction, cmp = 'DESC', '<'
+
+    cursor_clause = f'AND p.id {cmp} %s' if cursor is not None else ''
+    params = (user_id, *(() if cursor is None else (cursor,)), CURSOR_POST_PER_PAGE + 1)
+
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            f'''
+            SELECT p.id, p.topic_id, t.content AS topic_content, p.content, p.user_id, u.username, p.updated_at
+            FROM posts p
+            JOIN topics t
+            ON p.topic_id = t.id
+            JOIN users u
+            ON p.user_id = u.id
+            WHERE p.user_id = %s {cursor_clause}
+            ORDER BY p.id {direction}
+            LIMIT %s
+            ''',
+            params
+        )
+        rows = await cur.fetchall()
+
+    # We fetched one extra row just to learn whether another page exists.
+    has_more = len(rows) > CURSOR_POST_PER_PAGE
+    posts = rows[:CURSOR_POST_PER_PAGE]
+
+    return {
+        'posts': posts,
+        'next_cursor': posts[-1]['id'] if has_more else None,
+    }
+
+
+
 
 
 COMMENTS_PER_PAGE = 10
@@ -361,7 +413,6 @@ async def update_comment(comment_id: int, user_id: int, content: str) -> dict | 
             'page': page,
             'comment': comment
         }
-
 
 
 

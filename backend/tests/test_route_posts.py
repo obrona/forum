@@ -147,3 +147,41 @@ async def test_get_post(client: AsyncClient):
 async def test_get_post_requires_auth(client: AsyncClient):
     res = await client.get("/post/1")
     assert res.status_code in (401, 403)
+
+
+async def test_cursor_get_posts(client: AsyncClient):
+    headers, topic_id = await setup(client)
+    page_size = db.CURSOR_POST_PER_PAGE
+    for i in range(page_size + 1):
+        res = await client.post("/posts", headers=headers, json={"topic_id": topic_id, "content": f"post {i}"})
+        assert res.status_code == 200
+
+    res = await client.get("/my-posts/cursor", headers=headers, params={"order": "asc"})
+    assert res.status_code == 200
+    first = res.json()
+    assert [p["content"] for p in first["posts"]] == [f"post {i}" for i in range(page_size)]
+    assert first["next_cursor"] == first["posts"][-1]["id"]
+
+    res = await client.get("/my-posts/cursor", headers=headers, params={"order": "asc", "cursor": first["next_cursor"]})
+    assert res.status_code == 200
+    assert [p["content"] for p in res.json()["posts"]] == [f"post {page_size}"]
+    assert res.json()["next_cursor"] is None
+
+
+async def test_cursor_get_posts(client: AsyncClient):
+    headers, topic_id = await setup(client)
+    page_size = db.CURSOR_POST_PER_PAGE
+    for i in range(page_size + 1):
+        res = await client.post("/posts", headers=headers, json={"topic_id": topic_id, "content": f"post {i}"})
+        assert res.status_code == 200
+
+    res = await client.get("/my-posts/cursor", headers=headers, params={"order": "asc"})
+    assert res.status_code == 200
+    first = res.json()
+    assert [p["content"] for p in first["posts"]] == [f"post {i}" for i in range(page_size)]
+    assert first["next_cursor"] == first["posts"][-1]["id"]
+
+    res = await client.get("/my-posts/cursor", headers=headers, params={"order": "asc", "cursor": first["next_cursor"]})
+    assert res.status_code == 200
+    assert [p["content"] for p in res.json()["posts"]] == [f"post {page_size}"]
+    assert res.json()["next_cursor"] is None

@@ -124,3 +124,53 @@ async def test_get_post() -> None:
     assert post == created
 
     assert await db.get_post(created["id"] + 1000) is None
+
+
+async def test_cursor_get_posts() -> None:
+    user_id, topic_id = await make_user_and_topic()
+    bob = await db.create_user("bob", "bob@example.com", "hash2")
+    page_size = db.CURSOR_POST_PER_PAGE
+    for i in range(page_size + 5):
+        await db.create_post(topic_id, user_id, f"post {i}")
+        # another user's posts must not show up
+        await db.create_post(topic_id, bob["id"], f"bob {i}")
+
+    # default is newest first
+    first = await db.cursor_get_posts(user_id)
+    assert [p["content"] for p in first["posts"]] == [f"post {i}" for i in range(page_size + 4, 4, -1)]
+    assert all(p["username"] == "alice" and p["topic_content"] == "general" for p in first["posts"])
+    assert first["next_cursor"] == first["posts"][-1]["id"]
+
+    # following the cursor gives the rest, then no more pages
+    second = await db.cursor_get_posts(user_id, "desc", first["next_cursor"])
+    assert [p["content"] for p in second["posts"]] == [f"post {i}" for i in range(4, -1, -1)]
+    assert second["next_cursor"] is None
+
+    # asc starts from the oldest
+    asc = await db.cursor_get_posts(user_id, "asc")
+    assert asc["posts"][0]["content"] == "post 0"
+
+
+async def test_cursor_get_posts() -> None:
+    user_id, topic_id = await make_user_and_topic()
+    bob = await db.create_user("bob", "bob@example.com", "hash2")
+    page_size = db.CURSOR_POST_PER_PAGE
+    for i in range(page_size + 5):
+        await db.create_post(topic_id, user_id, f"post {i}")
+        # another user's posts must not show up
+        await db.create_post(topic_id, bob["id"], f"bob {i}")
+
+    # default is newest first
+    first = await db.cursor_get_posts(user_id)
+    assert [p["content"] for p in first["posts"]] == [f"post {i}" for i in range(page_size + 4, 4, -1)]
+    assert all(p["username"] == "alice" and p["topic_content"] == "general" for p in first["posts"])
+    assert first["next_cursor"] == first["posts"][-1]["id"]
+
+    # following the cursor gives the rest, then no more pages
+    second = await db.cursor_get_posts(user_id, "desc", first["next_cursor"])
+    assert [p["content"] for p in second["posts"]] == [f"post {i}" for i in range(4, -1, -1)]
+    assert second["next_cursor"] is None
+
+    # asc starts from the oldest
+    asc = await db.cursor_get_posts(user_id, "asc")
+    assert asc["posts"][0]["content"] == "post 0"
