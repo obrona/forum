@@ -1,44 +1,51 @@
-import { AuthContext } from "@/Auth/Auth";
 import { Button } from "@/components/ui/button";
 import { Combobox, ComboboxChip, ComboboxChips, ComboboxChipsInput, ComboboxContent, ComboboxEmpty, ComboboxItem, ComboboxList, ComboboxValue, useComboboxAnchor } from "@/components/ui/combobox";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { getTopics, type Topic } from "@/hooks/topicsApi";
+import { type Topic } from "@/hooks/topicsApi";
+import { orderItems, useMyPosts, type MyPost, type Order } from "@/hooks/useMyPosts";
 import { ArrowDownUp, Search, X } from "lucide-react";
-import { useContext, useEffect, useState } from "react";
+import { Spinner } from "@/components/ui/spinner";
+import { Card } from "@/components/ui/card";
+import { useNavigate } from "react-router";
 
-type Order = 'desc' | 'asc';
+function MyPost(props: { post: MyPost}) {
+  const { post } = props;
+  const navigate = useNavigate();
 
-const orderItems = [
-  { value: 'desc', label: 'Newest first' },
-  { value: 'asc', label: 'Oldest first' },
-];
+  return (
+    <Card className='gap-1 w-full max-w-240 px-2 py-1'>
+      <span className='text-xs'>{post.username} ⋅ {post.topic_content}</span>
+      <p className='cursor-pointer' onClick={() => navigate(`/main/comments/${post.id}`)}>
+        {post.content}
+      </p>
+    </Card>
+  )
+}
+
 
 export function MyPosts() {
-  const auth = useContext(AuthContext);
-
-  const [topics, setTopics] = useState<Topic[]>([]);
-  const [selectedTopics, setSelectedTopics] = useState<Topic[]>([]);
-  const [search, setSearch] = useState('');
-  const [order, setOrder] = useState<Order>('desc');
-
   const anchor = useComboboxAnchor();
 
-  useEffect(() => {
-    getTopics(auth.token).then(setTopics);
-  }, []);
-
-  const hasFilters = search !== '' || selectedTopics.length > 0 || order !== 'desc';
-
-  function clearFilters() {
-    setSearch('');
-    setSelectedTopics([]);
-    setOrder('desc');
-  }
+  const {
+    topics,
+    selectedTopics,
+    setSelectedTopics,
+    search,
+    setSearch,
+    order,
+    setOrder,
+    postsToShow,
+    hasMore,
+    loading,
+    sentinelRef,
+    hasFilters,
+    clearFilters
+  } = useMyPosts();
 
   return (
     <div className='h-full w-full pt-12 px-4 flex flex-col items-center'>
-      <div className='w-full max-w-240 flex flex-col items-start gap-1'>
+      <div className='w-full max-w-240 flex flex-col items-start gap-2'>
         <h1 className='text-xl font-semibold'>My posts</h1>
 
         <div className='flex flex-wrap items-start gap-2'>
@@ -93,9 +100,10 @@ export function MyPosts() {
 
           {hasFilters && <Button size='sm' variant='ghost' onClick={clearFilters}><X /></Button>}
         </div>
-
         
-        {/* TODO: post list from useMyPosts(search, selectedTopics, order) */}
+        {postsToShow.map(p => <MyPost key={p.id} post={p} />)}
+        {loading && <Spinner />}
+        {hasMore && !loading && <div className='h-1 w-1' ref={sentinelRef} />}
       </div>
     </div>
   )

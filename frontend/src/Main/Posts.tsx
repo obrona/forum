@@ -15,7 +15,7 @@ interface DisplayPostCardProp {
   linkToComments: boolean;
 }
 
-function DisplayPostCard(prop: DisplayPostCardProp) {
+export function DisplayPostCard(prop: DisplayPostCardProp) {
   const { post, switchToEdit, linkToComments } = prop;
   const { content, user_id, username } = prop.post;
   const auth = useContext(AuthContext);

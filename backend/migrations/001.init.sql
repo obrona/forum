@@ -184,3 +184,26 @@ FROM (VALUES
 ) AS t(parent_content, label)
 JOIN comments AS parent ON parent.content = t.parent_content
 CROSS JOIN generate_series(1, 23) AS n;
+
+-- 100 posts by timmy, 10 per topic, for testing "My posts" pagination and
+-- topic filtering. Spread one hour apart, starting 2 days ago and going back.
+INSERT INTO posts (content, topic_id, user_id, created_at, updated_at)
+SELECT
+    format(tpl.text, t.content),
+    t.id,
+    (SELECT id FROM users WHERE username = 'timmy'),
+    now() - interval '2 days' - ((t.id - 1) * 10 + tpl.n) * interval '1 hour',
+    now() - interval '2 days' - ((t.id - 1) * 10 + tpl.n) * interval '1 hour'
+FROM topics AS t
+CROSS JOIN (VALUES
+    (1,  'Weekly %s thread: what has everyone been into lately?'),
+    (2,  'Unpopular opinion about %s: the basics matter way more than the latest trends.'),
+    (3,  'Looking for %s recommendations. Where should a beginner start?'),
+    (4,  'What got you into %s in the first place?'),
+    (5,  'Biggest %s mistake you made early on? Mine was not asking for help sooner.'),
+    (6,  'Is it just me or has the %s community gotten a lot friendlier recently?'),
+    (7,  'Any good podcasts or channels about %s? Need something for my commute.'),
+    (8,  'Hot take: %s discussions online are way better than they were five years ago.'),
+    (9,  'Share one %s tip you wish you had learned earlier.'),
+    (10, 'Thinking of spending more time on %s this year. Any advice on staying consistent?')
+) AS tpl(n, text);
