@@ -7,9 +7,15 @@ import (
 
 	"backend_go/api"
 	"backend_go/db"
+
+	"github.com/joho/godotenv"
 )
 
 func main() {
+	if err := godotenv.Load(); err != nil {
+		log.Fatal(err)
+	}
+
 	if err := db.InitDB(context.Background()); err != nil {
 		log.Fatal(err)
 	}
