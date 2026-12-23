@@ -12,7 +12,7 @@ import (
 var ErrUserAlreadyExists = errors.New("username or email already taken")
 
 type CreateUserResult struct {
-	id       int64
+	ID       int64
 	Username string
 	Email    string
 }
@@ -30,7 +30,7 @@ func CreateUser(ctx context.Context, username, email, passwordHash string) (Crea
 		username,
 		email,
 		passwordHash,
-	).Scan(&user.id, &user.Username, &user.Email)
+	).Scan(&user.ID, &user.Username, &user.Email)
 
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -44,9 +44,9 @@ func CreateUser(ctx context.Context, username, email, passwordHash string) (Crea
 }
 
 type UpdateUserResult struct {
-	id       int64
-	username string
-	email    string
+	ID       int64
+	Username string
+	Email    string
 }
 
 func UpdateUser(ctx context.Context, id int64, username, email, password_hash *string) (UpdateUserResult, error) {
@@ -68,7 +68,7 @@ func UpdateUser(ctx context.Context, id int64, username, email, password_hash *s
 		RETURNING id, username, email
 		`,
 		id, username, email, password_hash,
-	).Scan(&user.id, &user.username, &user.email)
+	).Scan(&user.ID, &user.Username, &user.Email)
 
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -82,10 +82,10 @@ func UpdateUser(ctx context.Context, id int64, username, email, password_hash *s
 }
 
 type FetchUserByIDResult struct {
-	id        int64
-	username  string
-	email     string
-	updatedAt time.Time
+	ID        int64
+	Username  string
+	Email     string
+	UpdatedAt time.Time
 }
 
 func FetchUserByID(ctx context.Context, id int64) (FetchUserByIDResult, error) {
@@ -99,15 +99,15 @@ func FetchUserByID(ctx context.Context, id int64) (FetchUserByIDResult, error) {
 		ctx,
 		`SELECT id, username, email, updated_at FROM users WHERE id = $1`,
 		id,
-	).Scan(&user.id, &user.username, &user.email, &user.updatedAt)
+	).Scan(&user.ID, &user.Username, &user.Email, &user.UpdatedAt)
 
 	return user, err
 }
 
 type FetchUserForLoginResult struct {
-	id       int64
-	username string
-	email    string
+	ID       int64
+	Username string
+	Email    string
 }
 
 func FetchUserForLogin(ctx context.Context, username, password_hash string) (FetchUserForLoginResult, error) {
@@ -121,7 +121,7 @@ func FetchUserForLogin(ctx context.Context, username, password_hash string) (Fet
 		ctx,
 		`SELECT id, username, email FROM users WHERE username = $1 AND password_hash = $2`,
 		username, password_hash,
-	).Scan(&user.id, &user.username, &user.email)
+	).Scan(&user.ID, &user.Username, &user.Email)
 
 	return user, err
 }

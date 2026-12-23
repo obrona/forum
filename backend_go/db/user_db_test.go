@@ -64,7 +64,7 @@ func TestCreateUser(t *testing.T) {
 	if user.Username != alice || user.Email != email {
 		t.Errorf("unexpected created user: %+v", user)
 	}
-	checkStoredUser(t, user.id, alice, email, "hash1")
+	checkStoredUser(t, user.ID, alice, email, "hash1")
 
 	if _, err := CreateUser(t.Context(), alice, bob+"@example.com", "hash2"); !errors.Is(err, ErrUserAlreadyExists) {
 		t.Errorf("duplicate username: got %v, want ErrUserAlreadyExists", err)
@@ -78,23 +78,23 @@ func TestUpdateUser(t *testing.T) {
 	alice, bob := setupUserTest(t)
 	user := createTestUser(t, alice)
 	email := bob + "@example.com"
-	got, err := UpdateUser(t.Context(), user.id, nil, &email, nil)
+	got, err := UpdateUser(t.Context(), user.ID, nil, &email, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != (UpdateUserResult{id: user.id, username: alice, email: email}) {
+	if got != (UpdateUserResult{ID: user.ID, Username: alice, Email: email}) {
 		t.Errorf("unexpected updated user: %+v", got)
 	}
-	checkStoredUser(t, user.id, alice, email, "hash1")
+	checkStoredUser(t, user.ID, alice, email, "hash1")
 
 	hash := "hash2"
-	if _, err := UpdateUser(t.Context(), user.id, &bob, nil, &hash); err != nil {
+	if _, err := UpdateUser(t.Context(), user.ID, &bob, nil, &hash); err != nil {
 		t.Fatal(err)
 	}
-	checkStoredUser(t, user.id, bob, email, hash)
+	checkStoredUser(t, user.ID, bob, email, hash)
 
 	other := createTestUser(t, alice)
-	if _, err := UpdateUser(t.Context(), other.id, &bob, nil, nil); !errors.Is(err, ErrUserAlreadyExists) {
+	if _, err := UpdateUser(t.Context(), other.ID, &bob, nil, nil); !errors.Is(err, ErrUserAlreadyExists) {
 		t.Errorf("duplicate username: got %v, want ErrUserAlreadyExists", err)
 	}
 	if _, err := UpdateUser(t.Context(), -1, nil, nil, nil); !errors.Is(err, pgx.ErrNoRows) {
@@ -105,11 +105,11 @@ func TestUpdateUser(t *testing.T) {
 func TestFetchUserByID(t *testing.T) {
 	alice, _ := setupUserTest(t)
 	user := createTestUser(t, alice)
-	got, err := FetchUserByID(t.Context(), user.id)
+	got, err := FetchUserByID(t.Context(), user.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.id != user.id || got.username != alice || got.email != user.Email || got.updatedAt.IsZero() {
+	if got.ID != user.ID || got.Username != alice || got.Email != user.Email || got.UpdatedAt.IsZero() {
 		t.Errorf("unexpected fetched user: %+v", got)
 	}
 	if _, err := FetchUserByID(t.Context(), -1); !errors.Is(err, pgx.ErrNoRows) {
@@ -124,7 +124,7 @@ func TestFetchUserForLogin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != (FetchUserForLoginResult{id: user.id, username: alice, email: user.Email}) {
+	if got != (FetchUserForLoginResult{ID: user.ID, Username: alice, Email: user.Email}) {
 		t.Errorf("unexpected login user: %+v", got)
 	}
 	if _, err := FetchUserForLogin(t.Context(), alice, "wrong"); !errors.Is(err, pgx.ErrNoRows) {
