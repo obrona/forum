@@ -21,7 +21,7 @@ func main() {
 	}
 	defer db.CloseDB()
 
-	if err := http.ListenAndServe(":8000", api.InitAPI()); err != nil {
+	if err := http.ListenAndServe("127.0.0.1:8000", api.InitAPI()); err != nil {
 		log.Print(err)
 	}
 }
