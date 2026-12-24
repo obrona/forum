@@ -22,8 +22,13 @@ func InitAPI() http.Handler {
 	config.CreateHooks = nil
 	api := humachi.New(router, config)
 
+	protected := huma.NewGroup(api)
+	protected.UseMiddleware(AuthJWT(api))
+
 	huma.Post(api, "/signup", SignUp)
 	huma.Post(api, "/login", Login)
+	huma.Get(protected, "/refresh-token", RefreshToken)
+	huma.Patch(protected, "/update-login-info", UpdateLoginInfo)
 
 	return router
 }

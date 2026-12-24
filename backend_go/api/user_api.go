@@ -45,7 +45,7 @@ type SignUpOutput struct {
 }
 
 func SignUp(ctx context.Context, input *SignUpInput) (*SignUpOutput, error) {
-	err := utils.ValidateInfo(input.Body.Username, input.Body.Email, input.Body.Password)
+	err := utils.ValidateInfo(&input.Body.Username, &input.Body.Email, &input.Body.Password)
 	if err != nil {
 		return nil, err
 	}
@@ -71,11 +71,59 @@ type LoginInput struct {
 func Login(ctx context.Context, input *LoginInput) (*SignUpOutput, error) {
 	user, err := db.FetchUserForLogin(ctx, input.Body.Username, utils.HashPassword(input.Body.Password))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, huma.Error401Unauthorized("invalid username or password")
+		return nil, huma.Error401Unauthorized("Invalid username or password")
 	}
 	if err != nil {
 		return nil, err
 	}
 
 	return userResponse(user.ID, user.Username, user.Email)
+}
+
+type RefreshTokenOutput struct {
+	Body struct {
+		ID       int64  `json:"id"`
+		Username string `json:"username"`
+		Email    string `json:"email"`
+	}
+}
+
+func RefreshToken(ctx context.Context, _ *struct{}) (*RefreshTokenOutput, error) {
+	id := ctx.Value(UserIDKey{}).(int64)
+	user, _ := db.FetchUserByID(ctx, id)
+
+	var out RefreshTokenOutput
+	out.Body.ID = user.ID
+	out.Body.Username = user.Username
+	out.Body.Email = user.Email
+	return &out, nil
+}
+
+type UpdateLoginInfoInput struct {
+	Body struct {
+		Username *string `json:"username,omitempty" nullable:"true"`
+		Email    *string `json:"email,omitempty" nullable:"true"`
+		Password *string `json:"password,omitempty" nullable:"true"`
+	}
+}
+
+func UpdateLoginInfo(ctx context.Context, input *UpdateLoginInfoInput) (*SignUpOutput, error) {
+	if err := utils.ValidateInfo(input.Body.Username, input.Body.Email, input.Body.Password); err != nil {
+		return nil, err
+	}
+
+	id := ctx.Value(UserIDKey{}).(int64)
+	var newPasswordHash *string
+	if input.Body.Password != nil {
+		newPasswordHash = new(utils.HashPassword(*input.Body.Password))
+	}
+	user, err := db.UpdateUser(ctx, id, input.Body.Username, input.Body.Email, newPasswordHash)
+	if errors.Is(err, db.ErrUserAlreadyExists) {
+		return nil, huma.Error409Conflict("Username or email already taken")
+	} else if errors.Is(err, pgx.ErrNoRows) {
+		return nil, huma.Error404NotFound("User not found")
+	}
+
+	return userResponse(id, user.Username, user.Email)
+
 }

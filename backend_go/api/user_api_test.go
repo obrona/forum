@@ -43,25 +43,38 @@ func setupUserAPI(t *testing.T) (http.Handler, string) {
 	return InitAPI(), name
 }
 
-func postUser(t *testing.T, handler http.Handler, path string, body map[string]string, wantStatus int) int64 {
+func userRequest(t *testing.T, handler http.Handler, method, path, token string, body map[string]string, wantStatus int) []byte {
 	t.Helper()
-	data, err := json.Marshal(body)
-	if err != nil {
-		t.Fatal(err)
+	var data []byte
+	if body != nil {
+		var err error
+		data, err = json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, bytes.NewReader(data))
+	req := httptest.NewRequestWithContext(t.Context(), method, path, bytes.NewReader(data))
 	req.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
 	res := httptest.NewRecorder()
 	handler.ServeHTTP(res, req)
 	if res.Code != wantStatus {
-		t.Fatalf("POST %s: got %d, want %d", path, res.Code, wantStatus)
+		t.Fatalf("%s %s: got %d, want %d", method, path, res.Code, wantStatus)
 	}
+	return res.Body.Bytes()
+}
+
+func postUser(t *testing.T, handler http.Handler, path string, body map[string]string, wantStatus int) *SignUpOutput {
+	t.Helper()
+	data := userRequest(t, handler, http.MethodPost, path, "", body, wantStatus)
 	if wantStatus != http.StatusOK {
-		return 0
+		return nil
 	}
 
 	var out SignUpOutput
-	if err := json.Unmarshal(res.Body.Bytes(), &out.Body); err != nil {
+	if err := json.Unmarshal(data, &out.Body); err != nil {
 		t.Fatal(err)
 	}
 	user := out.Body
@@ -72,13 +85,13 @@ func postUser(t *testing.T, handler http.Handler, path string, body map[string]s
 	if err != nil || id != user.ID {
 		t.Fatalf("POST %s: token user ID %d, want %d, error %v", path, id, user.ID, err)
 	}
-	return user.ID
+	return &out
 }
 
 func TestSignUp(t *testing.T) {
 	handler, name := setupUserAPI(t)
 	body := map[string]string{"username": name, "email": name + "@example.com", "password": "secret"}
-	id := postUser(t, handler, "/signup", body, http.StatusOK)
+	id := postUser(t, handler, "/signup", body, http.StatusOK).Body.ID
 	stored, err := db.FetchUserByID(t.Context(), id)
 	if err != nil || stored.Username != name || stored.Email != body["email"] {
 		t.Fatalf("unexpected stored user: %+v, error %v", stored, err)
@@ -95,11 +108,56 @@ func TestSignUpInvalidEmail(t *testing.T) {
 func TestLogin(t *testing.T) {
 	handler, name := setupUserAPI(t)
 	body := map[string]string{"username": name, "email": name + "@example.com", "password": "secret"}
-	id := postUser(t, handler, "/signup", body, http.StatusOK)
+	id := postUser(t, handler, "/signup", body, http.StatusOK).Body.ID
 	delete(body, "email")
-	if got := postUser(t, handler, "/login", body, http.StatusOK); got != id {
+	if got := postUser(t, handler, "/login", body, http.StatusOK).Body.ID; got != id {
 		t.Fatalf("login returned user ID %d, want %d", got, id)
 	}
 	body["password"] = "wrong"
 	postUser(t, handler, "/login", body, http.StatusUnauthorized)
+}
+
+func TestRefreshToken(t *testing.T) {
+	handler, name := setupUserAPI(t)
+	userRequest(t, handler, http.MethodGet, "/refresh-token", "", nil, http.StatusUnauthorized)
+	userRequest(t, handler, http.MethodGet, "/refresh-token", "invalid", nil, http.StatusUnauthorized)
+
+	body := map[string]string{"username": name, "email": name + "@example.com", "password": "secret"}
+	user := postUser(t, handler, "/signup", body, http.StatusOK).Body
+	data := userRequest(t, handler, http.MethodGet, "/refresh-token", user.Token, nil, http.StatusOK)
+	var out RefreshTokenOutput
+	if err := json.Unmarshal(data, &out.Body); err != nil {
+		t.Fatal(err)
+	}
+	if out.Body.ID != user.ID || out.Body.Username != name || out.Body.Email != user.Email {
+		t.Fatalf("unexpected refreshed user: %+v", out.Body)
+	}
+}
+
+func TestUpdateLoginInfo(t *testing.T) {
+	handler, name := setupUserAPI(t)
+	body := map[string]string{"username": name, "email": name + "@example.com", "password": "secret"}
+	user := postUser(t, handler, "/signup", body, http.StatusOK).Body
+
+	const path = "/update-login-info"
+	change := map[string]string{"password": "new-secret"}
+	userRequest(t, handler, http.MethodPatch, path, "", change, http.StatusUnauthorized)
+	userRequest(t, handler, http.MethodPatch, path, user.Token, map[string]string{"email": "invalid"}, http.StatusUnprocessableEntity)
+
+	data := userRequest(t, handler, http.MethodPatch, path, user.Token, change, http.StatusOK)
+	var out SignUpOutput
+	if err := json.Unmarshal(data, &out.Body); err != nil {
+		t.Fatal(err)
+	}
+	if out.Body.ID != user.ID || out.Body.Username != name || out.Body.Email != user.Email {
+		t.Fatal("password update changed user details")
+	}
+	userRequest(t, handler, http.MethodGet, "/refresh-token", out.Body.Token, nil, http.StatusOK)
+
+	login := map[string]string{"username": name, "password": body["password"]}
+	postUser(t, handler, "/login", login, http.StatusUnauthorized)
+	login["password"] = change["password"]
+	if got := postUser(t, handler, "/login", login, http.StatusOK).Body.ID; got != user.ID {
+		t.Fatalf("login returned user ID %d, want %d", got, user.ID)
+	}
 }

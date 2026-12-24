@@ -34,26 +34,28 @@ func ValidateEmail(email string) bool {
 		!strings.HasSuffix(domain, ".")
 }
 
-func ValidateInfo(userame string, email string, password string) error {
-	if !ValidateUsername(userame) {
+func ValidateInfo(username, email, password *string) error {
+	if username != nil && !ValidateUsername(*username) {
 		return huma.Error422UnprocessableEntity("invalid username")
 	}
 
-	if !ValidateEmail(email) {
+	if email != nil && !ValidateEmail(*email) {
 		return huma.Error422UnprocessableEntity("invalid email")
 	}
 
-	if !ValidatePassword(password) {
+	if password != nil && !ValidatePassword(*password) {
 		return huma.Error422UnprocessableEntity("invalid password")
 	}
 
 	return nil
 }
 
+var ErrMissingJWTSecret = errors.New("JWT_SECRET_KEY is missing")
+
 func CreateToken(id int64) (string, error) {
 	key := os.Getenv("JWT_SECRET_KEY")
 	if key == "" {
-		return "", errors.New("JWT_SECRET_KEY is missing")
+		return "", ErrMissingJWTSecret
 	}
 
 	now := time.Now().UTC()
@@ -69,7 +71,7 @@ func CreateToken(id int64) (string, error) {
 func DecodeToken(token string) (int64, time.Time, error) {
 	key := os.Getenv("JWT_SECRET_KEY")
 	if key == "" {
-		return 0, time.Time{}, errors.New("JWT_SECRET_KEY is required")
+		return 0, time.Time{}, ErrMissingJWTSecret
 	}
 
 	var claims jwt.RegisteredClaims
