@@ -46,14 +46,21 @@ func createTestUser(t *testing.T, name string) CreateUserResult {
 
 func checkStoredUser(t *testing.T, id int64, name, email, hash string) {
 	t.Helper()
-	var gotName, gotEmail, gotHash string
-	err := pool.QueryRow(t.Context(), "SELECT username, email, password_hash FROM users WHERE id = $1", id).
-		Scan(&gotName, &gotEmail, &gotHash)
+	type storedUser struct {
+		Username     string
+		Email        string
+		PasswordHash string
+	}
+	rows, err := pool.Query(t.Context(), "SELECT username, email, password_hash FROM users WHERE id = $1", id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotName != name || gotEmail != email || gotHash != hash {
-		t.Errorf("stored (%q, %q, %q), want (%q, %q, %q)", gotName, gotEmail, gotHash, name, email, hash)
+	got, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[storedUser])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Username != name || got.Email != email || got.PasswordHash != hash {
+		t.Errorf("stored (%q, %q, %q), want (%q, %q, %q)", got.Username, got.Email, got.PasswordHash, name, email, hash)
 	}
 }
 

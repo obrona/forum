@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgerrcode"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -18,19 +19,22 @@ type CreateUserResult struct {
 }
 
 func CreateUser(ctx context.Context, username, email, passwordHash string) (CreateUserResult, error) {
-	zero, e := initCheck[CreateUserResult]()
-	if e != nil {
-		return zero, e
+	zero, err := initCheck[CreateUserResult]()
+	if err != nil {
+		return zero, err
 	}
 
-	var user CreateUserResult
-	err := pool.QueryRow(
+	rows, err := pool.Query(
 		ctx,
 		`INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3) RETURNING id, username, email`,
 		username,
 		email,
 		passwordHash,
-	).Scan(&user.ID, &user.Username, &user.Email)
+	)
+	var user CreateUserResult
+	if err == nil {
+		user, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[CreateUserResult])
+	}
 
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -50,13 +54,12 @@ type UpdateUserResult struct {
 }
 
 func UpdateUser(ctx context.Context, id int64, username, email, password_hash *string) (UpdateUserResult, error) {
-	zero, e := initCheck[UpdateUserResult]()
-	if e != nil {
-		return zero, e
+	zero, err := initCheck[UpdateUserResult]()
+	if err != nil {
+		return zero, err
 	}
 
-	var user UpdateUserResult
-	err := pool.QueryRow(
+	rows, err := pool.Query(
 		ctx,
 		`
 		UPDATE users SET
@@ -68,7 +71,11 @@ func UpdateUser(ctx context.Context, id int64, username, email, password_hash *s
 		RETURNING id, username, email
 		`,
 		id, username, email, password_hash,
-	).Scan(&user.ID, &user.Username, &user.Email)
+	)
+	var user UpdateUserResult
+	if err == nil {
+		user, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[UpdateUserResult])
+	}
 
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -89,19 +96,21 @@ type FetchUserByIDResult struct {
 }
 
 func FetchUserByID(ctx context.Context, id int64) (FetchUserByIDResult, error) {
-	z, e := initCheck[FetchUserByIDResult]()
-	if e != nil {
-		return z, e
+	zero, err := initCheck[FetchUserByIDResult]()
+	if err != nil {
+		return zero, err
 	}
 
-	var user FetchUserByIDResult
-	err := pool.QueryRow(
+	rows, err := pool.Query(
 		ctx,
 		`SELECT id, username, email, updated_at FROM users WHERE id = $1`,
 		id,
-	).Scan(&user.ID, &user.Username, &user.Email, &user.UpdatedAt)
+	)
+	if err != nil {
+		return zero, err
+	}
 
-	return user, err
+	return pgx.CollectOneRow(rows, pgx.RowToStructByName[FetchUserByIDResult])
 }
 
 type FetchUserForLoginResult struct {
@@ -111,17 +120,19 @@ type FetchUserForLoginResult struct {
 }
 
 func FetchUserForLogin(ctx context.Context, username, password_hash string) (FetchUserForLoginResult, error) {
-	z, e := initCheck[FetchUserForLoginResult]()
-	if e != nil {
-		return z, e
+	zero, err := initCheck[FetchUserForLoginResult]()
+	if err != nil {
+		return zero, err
 	}
 
-	var user FetchUserForLoginResult
-	err := pool.QueryRow(
+	rows, err := pool.Query(
 		ctx,
 		`SELECT id, username, email FROM users WHERE username = $1 AND password_hash = $2`,
 		username, password_hash,
-	).Scan(&user.ID, &user.Username, &user.Email)
+	)
+	if err != nil {
+		return zero, err
+	}
 
-	return user, err
+	return pgx.CollectOneRow(rows, pgx.RowToStructByName[FetchUserForLoginResult])
 }
