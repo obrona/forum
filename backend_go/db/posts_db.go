@@ -164,3 +164,75 @@ func CreatePost(ctx context.Context, topicID int64, userID int64, content string
 		Post:    post,
 	}, nil
 }
+
+type UpdatePostResult struct {
+	TopicID int64
+	Page    int
+	Post    Post
+}
+
+type Post2 struct {
+	Post
+	TopicID int64
+}
+
+func UpdatePost(ctx context.Context, postID int64, userID int64, content string) (UpdatePostResult, error) {
+	zero, err := initCheck[UpdatePostResult]()
+	if err != nil {
+		return zero, err
+	}
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return UpdatePostResult{}, err
+	}
+	defer tx.Rollback(ctx)
+
+	row, err := tx.Query(
+		ctx,
+		`
+		WITH p AS (
+			UPDATE posts SET
+				content = $1, 
+				updated_at = now()
+			WHERE id = $2 AND user_id = $3
+			RETURNING id, topic_id, content, user_id, updated_at
+		)
+		SELECT p.id, p.topic_id, p.content, p.user_id, p.updated_at, u.username
+		FROM p
+		JOIN users u
+		ON p.user_id = u.id
+		`,
+		content, postID, userID,
+	)
+	if err != nil {
+		return UpdatePostResult{}, err
+	}
+
+	post, err := pgx.CollectOneRow(row, pgx.RowToStructByName[Post2])
+	if err != nil {
+		return UpdatePostResult{}, err
+	}
+
+	var cnt int
+	err = tx.QueryRow(
+		ctx,
+		`SELECT COUNT(*) from posts WHERE topic_id = $1 AND id <= $2`,
+		post.TopicID, post.ID,
+	).Scan(&cnt)
+	if err != nil {
+		return UpdatePostResult{}, err
+	}
+
+	if err = tx.Commit(ctx); err != nil {
+		return UpdatePostResult{}, err
+	}
+
+	page := int(math.Ceil(float64(cnt) / float64(POSTS_PER_PAGE)))
+
+	return UpdatePostResult{
+		TopicID: post.TopicID,
+		Page:    page,
+		Post:    post.Post,
+	}, nil
+}

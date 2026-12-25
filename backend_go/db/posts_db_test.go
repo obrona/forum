@@ -114,3 +114,36 @@ func TestGetPosts(t *testing.T) {
 	checkPage(&second, 2, posts[POSTS_PER_PAGE:])
 	checkPage(&high, 2, posts[POSTS_PER_PAGE:])
 }
+
+func TestUpdatePost(t *testing.T) {
+	alice, bob := setupUserTest(t)
+	owner := createTestUser(t, alice)
+	other := createTestUser(t, bob)
+	topicID := createTestTopic(t)
+
+	created, err := CreatePost(t.Context(), topicID, owner.ID, "original")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := created.Post.ID
+	updated, err := UpdatePost(t.Context(), id, owner.ID, "edited")
+	if err != nil {
+		t.Fatal(err)
+	}
+	post := updated.Post
+	if updated.TopicID != topicID || updated.Page != 1 || post.ID != id ||
+		post.UserID != owner.ID || post.Username != alice || post.Content != "edited" || post.UpdatedAt.IsZero() {
+		t.Fatalf("unexpected UpdatePost result: %+v", updated)
+	}
+
+	if _, err := UpdatePost(t.Context(), id, other.ID, "unauthorized"); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("non-owner update returned %v, want pgx.ErrNoRows", err)
+	}
+	got, err := GetPost(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != post {
+		t.Fatalf("stored post is %+v, want %+v", got, post)
+	}
+}
