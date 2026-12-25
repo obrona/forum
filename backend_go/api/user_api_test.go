@@ -7,10 +7,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
 	"backend_go/db"
+	"backend_go/testutil"
 	"backend_go/utils"
 
 	"github.com/jackc/pgx/v5"
@@ -18,15 +20,15 @@ import (
 
 func setupUserAPI(t *testing.T) (http.Handler, string) {
 	t.Helper()
-	const url = "postgresql:///forum_test"
-	t.Setenv("DATABASE_URL", url)
+	// Use a fresh secret unless .env.test supplies one.
 	t.Setenv("JWT_SECRET_KEY", rand.Text()+rand.Text())
+	testutil.LoadEnv(t)
 	if err := db.InitDB(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.CloseDB)
 
-	conn, err := pgx.Connect(t.Context(), url)
+	conn, err := pgx.Connect(t.Context(), os.Getenv("DATABASE_URL"))
 	if err != nil {
 		t.Fatal(err)
 	}

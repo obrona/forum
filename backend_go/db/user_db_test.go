@@ -7,13 +7,15 @@ import (
 	"testing"
 	"time"
 
+	"backend_go/testutil"
+
 	"github.com/jackc/pgx/v5"
 )
 
 // The helpers use the shared pool, so these tests must run serially.
 func setupUserTest(t *testing.T) (alice, bob string) {
 	t.Helper()
-	t.Setenv("DATABASE_URL", "postgresql:///forum_test")
+	testutil.LoadEnv(t)
 	if pool != nil {
 		t.Fatal("expected an uninitialized database pool")
 	}
