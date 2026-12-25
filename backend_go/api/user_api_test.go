@@ -127,12 +127,24 @@ func TestRefreshToken(t *testing.T) {
 	body := map[string]string{"username": name, "email": name + "@example.com", "password": "secret"}
 	user := postUser(t, handler, "/signup", body, http.StatusOK).Body
 	data := userRequest(t, handler, http.MethodGet, "/refresh-token", user.Token, nil, http.StatusOK)
-	var out RefreshTokenOutput
-	if err := json.Unmarshal(data, &out.Body); err != nil {
+	var response struct {
+		ID        int64     `json:"id"`
+		Username  string    `json:"username"`
+		Email     string    `json:"email"`
+		UpdatedAt time.Time `json:"updated_at"`
+	}
+	if err := json.Unmarshal(data, &response); err != nil {
 		t.Fatal(err)
 	}
-	if out.Body.ID != user.ID || out.Body.Username != name || out.Body.Email != user.Email {
-		t.Fatalf("unexpected refreshed user: %+v", out.Body)
+	if response.ID != user.ID || response.Username != name || response.Email != user.Email {
+		t.Fatalf("unexpected refreshed user: %+v", response)
+	}
+	stored, err := db.FetchUserByID(t.Context(), user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !response.UpdatedAt.Equal(stored.UpdatedAt) {
+		t.Fatalf("updated_at = %v, want %v", response.UpdatedAt, stored.UpdatedAt)
 	}
 }
 
@@ -161,5 +173,29 @@ func TestUpdateLoginInfo(t *testing.T) {
 	login["password"] = change["password"]
 	if got := postUser(t, handler, "/login", login, http.StatusOK).Body.ID; got != user.ID {
 		t.Fatalf("login returned user ID %d, want %d", got, user.ID)
+	}
+}
+
+func TestDatabaseErrors(t *testing.T) {
+	handler, name := setupUserAPI(t)
+	body := map[string]string{"username": name, "email": name + "@example.com", "password": "secret"}
+	user := postUser(t, handler, "/signup", body, http.StatusOK).Body
+
+	for _, tc := range []struct {
+		method, path string
+		body         any
+	}{
+		// PostgreSQL rejects NUL in text and a missing topic violates the foreign key.
+		{http.MethodPatch, "/update-login-info", map[string]string{"username": "bad\x00name"}},
+		{http.MethodPost, "/posts", map[string]any{"topic_id": -1, "content": "hello"}},
+	} {
+		data := userRequest(t, handler, tc.method, tc.path, user.Token, tc.body, http.StatusInternalServerError)
+		var response map[string]any
+		if err := json.Unmarshal(data, &response); err != nil {
+			t.Fatal(err)
+		}
+		if response["detail"] != "Internal Server Error" || response["errors"] != nil || response["token"] != nil {
+			t.Errorf("%s returned unexpected error body: %s", tc.path, data)
+		}
 	}
 }

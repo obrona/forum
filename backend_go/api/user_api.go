@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
@@ -55,7 +56,7 @@ func SignUp(ctx context.Context, input *SignUpInput) (*SignUpOutput, error) {
 		return nil, huma.Error409Conflict("Username or email already taken")
 	}
 	if err != nil {
-		return nil, err
+		return nil, databaseError(err)
 	}
 
 	return userResponse(user.ID, user.Username, user.Email)
@@ -74,7 +75,7 @@ func Login(ctx context.Context, input *LoginInput) (*SignUpOutput, error) {
 		return nil, huma.Error401Unauthorized("Invalid username or password")
 	}
 	if err != nil {
-		return nil, err
+		return nil, databaseError(err)
 	}
 
 	return userResponse(user.ID, user.Username, user.Email)
@@ -82,20 +83,21 @@ func Login(ctx context.Context, input *LoginInput) (*SignUpOutput, error) {
 
 type RefreshTokenOutput struct {
 	Body struct {
-		ID       int64  `json:"id"`
-		Username string `json:"username"`
-		Email    string `json:"email"`
+		ID        int64     `json:"id"`
+		Username  string    `json:"username"`
+		Email     string    `json:"email"`
+		UpdatedAt time.Time `json:"updated_at"`
 	}
 }
 
 func RefreshToken(ctx context.Context, _ *struct{}) (*RefreshTokenOutput, error) {
-	id := ctx.Value(UserIDKey{}).(int64)
-	user, _ := db.FetchUserByID(ctx, id)
+	user := currentUser(ctx)
 
 	var out RefreshTokenOutput
 	out.Body.ID = user.ID
 	out.Body.Username = user.Username
 	out.Body.Email = user.Email
+	out.Body.UpdatedAt = user.UpdatedAt
 	return &out, nil
 }
 
@@ -112,7 +114,7 @@ func UpdateLoginInfo(ctx context.Context, input *UpdateLoginInfoInput) (*SignUpO
 		return nil, err
 	}
 
-	id := ctx.Value(UserIDKey{}).(int64)
+	id := currentUser(ctx).ID
 	var newPasswordHash *string
 	if input.Body.Password != nil {
 		newPasswordHash = new(utils.HashPassword(*input.Body.Password))
@@ -123,7 +125,9 @@ func UpdateLoginInfo(ctx context.Context, input *UpdateLoginInfoInput) (*SignUpO
 	} else if errors.Is(err, pgx.ErrNoRows) {
 		return nil, huma.Error404NotFound("User not found")
 	}
+	if err != nil {
+		return nil, databaseError(err)
+	}
 
 	return userResponse(id, user.Username, user.Email)
-
 }

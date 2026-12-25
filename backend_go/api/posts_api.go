@@ -41,7 +41,7 @@ func GetPosts(ctx context.Context, input *GetPostsInput) (*GetPostsOutput, error
 
 	res, err := db.GetPosts(ctx, input.TopicID, page)
 	if err != nil {
-		return nil, err
+		return nil, databaseError(err)
 	}
 
 	return &GetPostsOutput{Body: res}, nil
@@ -60,7 +60,7 @@ func GetPost(ctx context.Context, input *GetPostInput) (*GetPostOutput, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, huma.Error404NotFound("Post not found")
 	} else if err != nil {
-		return nil, err
+		return nil, databaseError(err)
 	}
 
 	return &GetPostOutput{Body: res}, nil
@@ -78,11 +78,11 @@ type CreatePostOutput struct {
 }
 
 func CreatePost(ctx context.Context, input *CreatePostInput) (*CreatePostOutput, error) {
-	userID := ctx.Value(UserIDKey{}).(int64)
+	userID := currentUser(ctx).ID
 
 	out, err := db.CreatePost(ctx, input.Body.TopicID, userID, input.Body.Content)
 	if err != nil {
-		return nil, err
+		return nil, databaseError(err)
 	}
 
 	key := pubsub.PostsPubSubKey(out.TopicID, out.Page)
@@ -103,13 +103,13 @@ type UpdatePostOutput struct {
 }
 
 func UpdatePost(ctx context.Context, input *UpdatePostInput) (*UpdatePostOutput, error) {
-	userID := ctx.Value(UserIDKey{}).(int64)
+	userID := currentUser(ctx).ID
 
 	out, err := db.UpdatePost(ctx, input.Body.PostID, userID, input.Body.Content)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, huma.Error404NotFound("Post not found")
 	} else if err != nil {
-		return nil, err
+		return nil, databaseError(err)
 	}
 
 	key := pubsub.PostsPubSubKey(out.TopicID, out.Page)

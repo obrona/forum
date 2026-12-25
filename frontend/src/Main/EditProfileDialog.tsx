@@ -27,7 +27,6 @@ export function EditProfileDialog({ open, setOpen }: Props) {
     }
 
     setLoading(true);
-    await new Promise((res) => setTimeout(res, 1000));
     auth.update(username || null, email || null, password || null);
     setLoading(false);
     setOpen(false);

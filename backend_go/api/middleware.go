@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -13,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-type UserIDKey struct{}
+type currentUserKey struct{}
 
 func AuthJWT(api huma.API) func(huma.Context, func(huma.Context)) {
 	return func(ctx huma.Context, next func(huma.Context)) {
@@ -54,6 +55,10 @@ func AuthJWT(api huma.API) func(huma.Context, func(huma.Context)) {
 			return
 		}
 
-		next(huma.WithValue(ctx, UserIDKey{}, user.ID))
+		next(huma.WithValue(ctx, currentUserKey{}, user))
 	}
+}
+
+func currentUser(ctx context.Context) db.FetchUserByIDResult {
+	return ctx.Value(currentUserKey{}).(db.FetchUserByIDResult)
 }
