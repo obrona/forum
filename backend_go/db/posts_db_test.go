@@ -71,7 +71,7 @@ func TestGetPosts(t *testing.T) {
 	topicID := createTestTopic(t)
 	otherID := createTestTopic(t)
 
-	empty, err := GetPosts(t.Context(), int(topicID), nil)
+	empty, err := GetPosts(t.Context(), topicID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestGetPosts(t *testing.T) {
 
 	checkPage := func(page *int, wantPage int, wantPosts []Post) {
 		t.Helper()
-		got, err := GetPosts(t.Context(), int(topicID), page)
+		got, err := GetPosts(t.Context(), topicID, page)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -109,7 +109,7 @@ func TestGetPosts(t *testing.T) {
 		}
 	}
 	low, second, high := 0, 2, 99
-	checkPage(nil, 1, posts[:POSTS_PER_PAGE])
+	checkPage(nil, 2, posts[POSTS_PER_PAGE:])
 	checkPage(&low, 1, posts[:POSTS_PER_PAGE])
 	checkPage(&second, 2, posts[POSTS_PER_PAGE:])
 	checkPage(&high, 2, posts[POSTS_PER_PAGE:])

@@ -11,20 +11,20 @@ import (
 var POSTS_PER_PAGE = 10
 
 type Post struct {
-	ID        int64
-	Content   string
-	UserID    int64
-	UpdatedAt time.Time
-	Username  string
+	ID        int64     `json:"id"`
+	Content   string    `json:"content"`
+	UserID    int64     `json:"user_id"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Username  string    `json:"username"`
 }
 
 type GetPostsResult struct {
-	Page       int
-	TotalPages int
-	Posts      []Post
+	Page       int    `json:"page"`
+	TotalPages int    `json:"total_pages"`
+	Posts      []Post `json:"posts"`
 }
 
-func GetPosts(ctx context.Context, topicID int, page *int) (GetPostsResult, error) {
+func GetPosts(ctx context.Context, topicID int64, page *int) (GetPostsResult, error) {
 	zero, err := initCheck[GetPostsResult]()
 	if err != nil {
 		return zero, err
@@ -41,10 +41,8 @@ func GetPosts(ctx context.Context, topicID int, page *int) (GetPostsResult, erro
 	}
 
 	totalPages := int(max(1, math.Ceil(float64(totalPosts)/float64(POSTS_PER_PAGE))))
-	actualPage := 0
-	if page == nil {
-		actualPage = 1
-	} else {
+	actualPage := totalPages
+	if page != nil {
 		actualPage = min(max(*page, 1), totalPages)
 	}
 	offset := (actualPage - 1) * POSTS_PER_PAGE
@@ -104,9 +102,9 @@ func GetPost(ctx context.Context, postID int64) (Post, error) {
 }
 
 type CreatePostResult struct {
-	TopicID int64
-	Page    int
-	Post    Post
+	TopicID int64 `json:"topic_id"`
+	Page    int   `json:"page"`
+	Post    Post  `json:"post"`
 }
 
 func CreatePost(ctx context.Context, topicID int64, userID int64, content string) (CreatePostResult, error) {
@@ -166,14 +164,14 @@ func CreatePost(ctx context.Context, topicID int64, userID int64, content string
 }
 
 type UpdatePostResult struct {
-	TopicID int64
-	Page    int
-	Post    Post
+	TopicID int64 `json:"topic_id"`
+	Page    int   `json:"page"`
+	Post    Post  `json:"post"`
 }
 
 type Post2 struct {
 	Post
-	TopicID int64
+	TopicID int64 `json:"topic_id"`
 }
 
 func UpdatePost(ctx context.Context, postID int64, userID int64, content string) (UpdatePostResult, error) {

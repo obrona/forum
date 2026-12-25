@@ -7,8 +7,8 @@ import (
 )
 
 type Topic struct {
-	ID      int64
-	Content string
+	ID      int64  `json:"id"`
+	Content string `json:"content"`
 }
 
 func GetAllTopics(ctx context.Context) ([]Topic, error) {
@@ -19,7 +19,7 @@ func GetAllTopics(ctx context.Context) ([]Topic, error) {
 
 	rows, err := pool.Query(
 		ctx,
-		`SELECT id, topic FROM topics`,
+		`SELECT id, content FROM topics`,
 	)
 	if err != nil {
 		return zero, err

@@ -32,5 +32,11 @@ func InitAPI() http.Handler {
 	huma.Get(protected, "/refresh-token", RefreshToken)
 	huma.Patch(protected, "/update-login-info", UpdateLoginInfo)
 
+	huma.Get(protected, "/topics", GetAllTopics)
+	huma.Get(protected, "/posts/{topic_id}", GetPosts)
+	huma.Get(protected, "/post/{post_id}", GetPost)
+	huma.Post(protected, "/posts", CreatePost)
+	huma.Patch(protected, "/posts", UpdatePost)
+
 	return router
 }

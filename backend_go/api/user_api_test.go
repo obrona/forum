@@ -45,7 +45,7 @@ func setupUserAPI(t *testing.T) (http.Handler, string) {
 	return InitAPI(), name
 }
 
-func userRequest(t *testing.T, handler http.Handler, method, path, token string, body map[string]string, wantStatus int) []byte {
+func userRequest(t *testing.T, handler http.Handler, method, path, token string, body any, wantStatus int) []byte {
 	t.Helper()
 	var data []byte
 	if body != nil {
