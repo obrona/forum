@@ -1,6 +1,10 @@
 package pubsub
 
-import "sync"
+import (
+	"backend_go/db"
+	"strconv"
+	"sync"
+)
 
 func drain[T any](c chan T) {
 	for {
@@ -16,6 +20,9 @@ type Event[V any] struct {
 	val    V
 	resync bool
 }
+
+func (e Event[V]) Value() V       { return e.val }
+func (e Event[V]) IsResync() bool { return e.resync }
 
 type PubSub[K comparable, V any] struct {
 	rwmu     sync.RWMutex
@@ -80,4 +87,10 @@ func (pubsub *PubSub[K, V]) Subscribe(key K) (chan Event[V], func()) {
 	}
 
 	return c, clear
+}
+
+var PostsPubSub = NewPubSub[string, db.Post](20)
+
+func PostsPubSubKey(topicID int64, page int) string {
+	return strconv.FormatInt(topicID, 10) + " " + strconv.Itoa(page)
 }

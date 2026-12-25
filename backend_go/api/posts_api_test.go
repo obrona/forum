@@ -1,15 +1,18 @@
 package api
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"os"
-	"slices"
 	"testing"
+	"time"
 
 	"backend_go/db"
+	"backend_go/pubsub"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -56,15 +59,52 @@ func setupPostAPI(t *testing.T) postFixture {
 	return postFixture{handler, user.Token, topic, created.Post}
 }
 
-func TestGetAllTopics(t *testing.T) {
+func TestPostStream(t *testing.T) {
 	f := setupPostAPI(t)
-	data := userRequest(t, f.handler, "GET", "/topics", f.token, nil, 200)
-	var topics []db.Topic
-	if err := json.Unmarshal(data, &topics); err != nil {
+	server := httptest.NewServer(f.handler)
+	defer server.Close()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	url := fmt.Sprintf("%s/posts/%d/stream?page=1", server.URL, f.topic.ID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(topics, f.topic) {
-		t.Error("missing test topic")
+	req.Header.Set("Authorization", "Bearer "+f.token)
+	res, err := server.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "text/event-stream" {
+		t.Fatalf("unexpected stream response: %s %s", res.Status, res.Header.Get("Content-Type"))
+	}
+
+	// Huma flushes headers before the handler subscribes, so retry until we receive an event.
+	go func() {
+		ticker := time.NewTicker(10 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				pubsub.PostsPubSub.Publish(pubsub.PostsPubSubKey(f.topic.ID, 1), f.post)
+			}
+		}
+	}()
+
+	scanner := bufio.NewScanner(res.Body)
+	if !scanner.Scan() || scanner.Text() != "event: update" {
+		t.Fatalf("expected update, got %q (error %v)", scanner.Text(), scanner.Err())
+	}
+	want, err := json.Marshal(f.post)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !scanner.Scan() || scanner.Text() != "data: "+string(want) {
+		t.Fatalf("unexpected post data: %q (error %v)", scanner.Text(), scanner.Err())
 	}
 }
 

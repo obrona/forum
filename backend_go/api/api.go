@@ -3,8 +3,11 @@ package api
 import (
 	"net/http"
 
+	"backend_go/db"
+
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
+	"github.com/danielgtaylor/huma/v2/sse"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
@@ -37,6 +40,14 @@ func InitAPI() http.Handler {
 	huma.Get(protected, "/post/{post_id}", GetPost)
 	huma.Post(protected, "/posts", CreatePost)
 	huma.Patch(protected, "/posts", UpdatePost)
+	sse.Register(protected, huma.Operation{
+		OperationID: "stream-post-updates",
+		Method:      http.MethodGet,
+		Path:        "/posts/{topic_id}/stream",
+	}, map[string]any{
+		"update": db.Post{},
+		"resync": PostResync{},
+	}, StreamPostUpdates)
 
 	return router
 }

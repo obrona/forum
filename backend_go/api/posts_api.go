@@ -2,10 +2,13 @@ package api
 
 import (
 	"backend_go/db"
+	"backend_go/pubsub"
 	"context"
 	"errors"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/sse"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -82,6 +85,9 @@ func CreatePost(ctx context.Context, input *CreatePostInput) (*CreatePostOutput,
 		return nil, err
 	}
 
+	key := pubsub.PostsPubSubKey(out.TopicID, out.Page)
+	pubsub.PostsPubSub.Publish(key, out.Post)
+
 	return &CreatePostOutput{Body: out}, nil
 }
 
@@ -106,5 +112,48 @@ func UpdatePost(ctx context.Context, input *UpdatePostInput) (*UpdatePostOutput,
 		return nil, err
 	}
 
+	key := pubsub.PostsPubSubKey(out.TopicID, out.Page)
+	pubsub.PostsPubSub.Publish(key, out.Post)
+
 	return &UpdatePostOutput{Body: out}, nil
+}
+
+type StreamPostUpdatesInput struct {
+	TopicID int64 `path:"topic_id"`
+	Page    int   `query:"page" required:"true"`
+}
+
+// Huma maps db.Post to "update" and PostResync to "resync" at registration.
+type PostResync struct{}
+
+func StreamPostUpdates(ctx context.Context, input *StreamPostUpdatesInput, send sse.Sender) {
+	ticker := time.NewTicker(15 * time.Second)
+	defer ticker.Stop()
+
+	key := pubsub.PostsPubSubKey(input.TopicID, input.Page)
+	events, unsubscribe := pubsub.PostsPubSub.Subscribe(key)
+	defer unsubscribe()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := send.Comment("keep-alive"); err != nil {
+				return
+			}
+		case ev, ok := <-events:
+			if !ok {
+				return
+			}
+			if ev.IsResync() {
+				// A typed nil selects the resync event while encoding its data as null.
+				if err := send.Data((*PostResync)(nil)); err != nil {
+					return
+				}
+			} else if err := send.Data(ev.Value()); err != nil {
+				return
+			}
+		}
+	}
 }
