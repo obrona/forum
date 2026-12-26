@@ -40,7 +40,9 @@ export function MyPosts() {
     loading,
     sentinelRef,
     hasFilters,
-    clearFilters
+    clearFilters,
+    hasError,
+    setHasError,
   } = useMyPosts();
 
   return (
@@ -102,8 +104,21 @@ export function MyPosts() {
         </div>
         
         {postsToShow.map(p => <MyPost key={p.id} post={p} />)}
+
         {loading && <Spinner />}
-        {hasMore && !loading && <div className='h-1 w-1' ref={sentinelRef} />}
+
+        {hasError && (
+          <Button 
+            className='self-center'
+            size='sm' 
+            variant='ghost' 
+            onClick={() => setHasError(false)}
+          >
+            Retry
+          </Button>
+        )}
+
+        {hasMore && !loading && !hasError && <div className='h-1 w-1' ref={sentinelRef} />}
       </div>
     </div>
   )

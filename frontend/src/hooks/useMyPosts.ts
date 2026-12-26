@@ -54,6 +54,7 @@ export function useMyPosts() {
   const [myPosts, setMyPosts] = useState<MyPost[]>([]);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
+  const [hasError, setHasError] = useState(false);
 
   const cursorRef = useRef<number | null>(null);
   const hasMoreRef = useRef(true);
@@ -87,6 +88,7 @@ export function useMyPosts() {
     if (res === null) {
       loadingRef.current = false;
       setLoading(false);
+      setHasError(true);
       return;
     }
 
@@ -99,6 +101,8 @@ export function useMyPosts() {
     
     loadingRef.current = false;
     setLoading(false);
+
+    setHasError(false);
   }, [order, auth.token]);
 
   useEffect(() => {
@@ -152,5 +156,7 @@ export function useMyPosts() {
     sentinelRef,
     hasFilters,
     clearFilters,
+    hasError,
+    setHasError,
   };
 }
