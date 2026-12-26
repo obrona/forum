@@ -3,7 +3,6 @@ package pubsub
 import (
 	"backend_go/db"
 	"strconv"
-	"strings"
 	"sync"
 )
 
@@ -99,13 +98,11 @@ func PostsPubSubKey(topicID int64, page int) string {
 var CommentsPubSub = NewPubSub[string, db.Comment](20)
 
 func CommentsPubSubKey(postID int64, page int, parentCommentID *int64) string {
-	var pid int64
+	key := strconv.FormatInt(postID, 10) + " " + strconv.Itoa(page)
 	if parentCommentID == nil {
-		pid = -1
-	} else {
-		pid = *parentCommentID
+		return key
 	}
-
-	parts := []string{strconv.FormatInt(postID, 10), strconv.Itoa(page), strconv.FormatInt(pid, 10)}
-	return strings.Join(parts, " ")
+	return key + " " + strconv.FormatInt(*parentCommentID, 10)
 }
+
+var SinglePostPubSub = NewPubSub[int64, db.Post](20)

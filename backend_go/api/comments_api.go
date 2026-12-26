@@ -9,15 +9,15 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/sse"
+	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Huma doesn't support pointer query params, so -1 means "not provided".
-// Client-supplied values for page and parent_comment_id must be >= 1.
 type GetCommentsInput struct {
 	PostID          int64 `path:"post_id"`
-	ParentCommentID int64 `query:"parent_comment_id" default:"-1" minimum:"1"`
-	Page            int64 `query:"page" default:"-1" minimum:"1"`
+	ParentCommentID int64 `query:"parent_comment_id" default:"-1"`
+	Page            int   `query:"page" default:"-1"`
 }
 
 type GetCommentsOutput struct {
@@ -25,19 +25,18 @@ type GetCommentsOutput struct {
 }
 
 func GetComments(ctx context.Context, input *GetCommentsInput) (*GetCommentsOutput, error) {
-	var page *int = nil
-	if input.Page != -1 {
-		page = new(int(input.Page))
-	}
-
-	var parentCommentID *int64 = nil
+	var parentID *int64
 	if input.ParentCommentID != -1 {
-		parentCommentID = new(int64(input.ParentCommentID))
+		parentID = &input.ParentCommentID
+	}
+	var page *int
+	if input.Page != -1 {
+		page = &input.Page
 	}
 
-	res, err := db.GetComments(ctx, input.PostID, parentCommentID, page)
+	res, err := db.GetComments(ctx, input.PostID, parentID, page)
 	if err != nil {
-		return nil, err
+		return nil, databaseError(err)
 	}
 
 	return &GetCommentsOutput{Body: res}, nil
@@ -46,8 +45,8 @@ func GetComments(ctx context.Context, input *GetCommentsInput) (*GetCommentsOutp
 type CreateCommentInput struct {
 	Body struct {
 		PostID          int64  `json:"post_id"`
-		ParentCommentID *int64 `json:"parent_comment_id" nullable:"true"`
-		Content         string
+		ParentCommentID *int64 `json:"parent_comment_id,omitempty" nullable:"true"`
+		Content         string `json:"content"`
 	}
 }
 
@@ -59,7 +58,11 @@ func CreateComment(ctx context.Context, input *CreateCommentInput) (*CreateComme
 	userID := currentUser(ctx).ID
 	res, err := db.CreateComment(ctx, input.Body.PostID, input.Body.ParentCommentID, userID, input.Body.Content)
 	if err != nil {
-		return nil, err
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == pgerrcode.ForeignKeyViolation {
+			return nil, huma.Error404NotFound("Post or parent comment not found")
+		}
+		return nil, databaseError(err)
 	}
 
 	pubsub.CommentsPubSub.Publish(
@@ -85,7 +88,9 @@ func UpdateComment(ctx context.Context, input *UpdateCommentInput) (*UpdateComme
 	userID := currentUser(ctx).ID
 	res, err := db.UpdateComment(ctx, input.Body.CommentID, userID, input.Body.Content)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, huma.Error404NotFound("Comment for user not found")
+		return nil, huma.Error404NotFound("Comment not found")
+	} else if err != nil {
+		return nil, databaseError(err)
 	}
 
 	pubsub.CommentsPubSub.Publish(
@@ -98,19 +103,19 @@ func UpdateComment(ctx context.Context, input *UpdateCommentInput) (*UpdateComme
 
 type StreamCommentUpdatesInput struct {
 	PostID          int64 `path:"post_id"`
-	Page            int   `query:"page"`
+	Page            int   `query:"page" required:"true"`
 	ParentCommentID int64 `query:"parent_comment_id" default:"-1"`
 }
 
 type CommentResync struct{}
 
 func StreamCommentUpdates(ctx context.Context, input *StreamCommentUpdatesInput, send sse.Sender) {
-	var parentCommentID *int64
+	var parentID *int64
 	if input.ParentCommentID != -1 {
-		parentCommentID = new(input.ParentCommentID)
+		parentID = &input.ParentCommentID
 	}
-
-	c, unsubscribe := pubsub.CommentsPubSub.Subscribe(pubsub.CommentsPubSubKey(input.PostID, input.Page, parentCommentID))
+	key := pubsub.CommentsPubSubKey(input.PostID, input.Page, parentID)
+	c, unsubscribe := pubsub.CommentsPubSub.Subscribe(key)
 	defer unsubscribe()
 
 	ticker := time.NewTicker(15 * time.Second)
@@ -134,5 +139,36 @@ func StreamCommentUpdates(ctx context.Context, input *StreamCommentUpdatesInput,
 			}
 		}
 	}
+}
 
+type StreamCommentPostUpdatesInput struct {
+	PostID int64 `path:"post_id"`
+}
+
+func StreamCommentPostUpdates(ctx context.Context, input *StreamCommentPostUpdatesInput, send sse.Sender) {
+	c, unsubscribe := pubsub.SinglePostPubSub.Subscribe(input.PostID)
+	defer unsubscribe()
+
+	ticker := time.NewTicker(15 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := send.Comment("keep-alive"); err != nil {
+				return
+			}
+		case ev := <-c:
+			if ev.IsResync() {
+				if err := send.Data((*PostResync)(nil)); err != nil {
+					return
+				}
+			} else if err := send.Data(ev.Value()); err != nil {
+				return
+			}
+		}
+
+	}
 }

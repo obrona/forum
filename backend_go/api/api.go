@@ -61,6 +61,14 @@ func InitAPI() http.Handler {
 		"update": db.Comment{},
 		"resync": CommentResync{},
 	}, StreamCommentUpdates)
+	sse.Register(protected, huma.Operation{
+		OperationID: "stream-comment-post-updates",
+		Method:      http.MethodGet,
+		Path:        "/comments-post/{post_id}/stream",
+	}, map[string]any{
+		"update": db.Post{},
+		"resync": PostResync{},
+	}, StreamCommentPostUpdates)
 
 	return router
 }

@@ -13,20 +13,8 @@ import (
 )
 
 type GetPostsInput struct {
-	Page    int   `query:"page"`
+	Page    int   `query:"page" default:"-1"`
 	TopicID int64 `path:"topic_id"`
-	pageSet bool
-}
-
-// Huma decodes both an omitted page and an explicit page=0 as zero.
-func (input *GetPostsInput) Resolve(ctx huma.Context) []error {
-	url := ctx.URL()
-	query := url.Query()
-	input.pageSet = query.Has("page")
-	if input.pageSet && query.Get("page") == "" {
-		return []error{&huma.ErrorDetail{Location: "query.page", Message: "invalid integer", Value: ""}}
-	}
-	return nil
 }
 
 type GetPostsOutput struct {
@@ -35,7 +23,7 @@ type GetPostsOutput struct {
 
 func GetPosts(ctx context.Context, input *GetPostsInput) (*GetPostsOutput, error) {
 	var page *int
-	if input.pageSet {
+	if input.Page != -1 {
 		page = &input.Page
 	}
 
@@ -114,6 +102,7 @@ func UpdatePost(ctx context.Context, input *UpdatePostInput) (*UpdatePostOutput,
 
 	key := pubsub.PostsPubSubKey(out.TopicID, out.Page)
 	pubsub.PostsPubSub.Publish(key, out.Post)
+	pubsub.SinglePostPubSub.Publish(out.Post.ID, out.Post)
 
 	return &UpdatePostOutput{Body: out}, nil
 }
