@@ -12,14 +12,14 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func userResponse(id int64, username, email string) (*SignUpOutput, error) {
+func userResponse(id int64, username, email string) (*UserOutput, error) {
 	token, err := utils.CreateToken(id)
 	if err != nil {
 		log.Printf("create token: %v", err)
 		return nil, huma.Error500InternalServerError("could not create token")
 	}
 
-	out := &SignUpOutput{}
+	out := &UserOutput{}
 	out.Body.ID = id
 	out.Body.Username = username
 	out.Body.Email = email
@@ -36,7 +36,7 @@ type SignUpInput struct {
 	}
 }
 
-type SignUpOutput struct {
+type UserOutput struct {
 	Body struct {
 		ID       int64  `json:"id"`
 		Username string `json:"username"`
@@ -45,7 +45,7 @@ type SignUpOutput struct {
 	}
 }
 
-func SignUp(ctx context.Context, input *SignUpInput) (*SignUpOutput, error) {
+func SignUp(ctx context.Context, input *SignUpInput) (*UserOutput, error) {
 	err := utils.ValidateInfo(&input.Body.Username, &input.Body.Email, &input.Body.Password)
 	if err != nil {
 		return nil, err
@@ -69,7 +69,7 @@ type LoginInput struct {
 	}
 }
 
-func Login(ctx context.Context, input *LoginInput) (*SignUpOutput, error) {
+func Login(ctx context.Context, input *LoginInput) (*UserOutput, error) {
 	user, err := db.FetchUserForLogin(ctx, input.Body.Username, utils.HashPassword(input.Body.Password))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, huma.Error401Unauthorized("Invalid username or password")
@@ -109,7 +109,7 @@ type UpdateLoginInfoInput struct {
 	}
 }
 
-func UpdateLoginInfo(ctx context.Context, input *UpdateLoginInfoInput) (*SignUpOutput, error) {
+func UpdateLoginInfo(ctx context.Context, input *UpdateLoginInfoInput) (*UserOutput, error) {
 	if err := utils.ValidateInfo(input.Body.Username, input.Body.Email, input.Body.Password); err != nil {
 		return nil, err
 	}

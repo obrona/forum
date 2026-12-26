@@ -68,14 +68,14 @@ func userRequest(t *testing.T, handler http.Handler, method, path, token string,
 	return res.Body.Bytes()
 }
 
-func postUser(t *testing.T, handler http.Handler, path string, body map[string]string, wantStatus int) *SignUpOutput {
+func postUser(t *testing.T, handler http.Handler, path string, body map[string]string, wantStatus int) *UserOutput {
 	t.Helper()
 	data := userRequest(t, handler, http.MethodPost, path, "", body, wantStatus)
 	if wantStatus != http.StatusOK {
 		return nil
 	}
 
-	var out SignUpOutput
+	var out UserOutput
 	if err := json.Unmarshal(data, &out.Body); err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestUpdateLoginInfo(t *testing.T) {
 	userRequest(t, handler, http.MethodPatch, path, user.Token, map[string]string{"email": "invalid"}, http.StatusUnprocessableEntity)
 
 	data := userRequest(t, handler, http.MethodPatch, path, user.Token, change, http.StatusOK)
-	var out SignUpOutput
+	var out UserOutput
 	if err := json.Unmarshal(data, &out.Body); err != nil {
 		t.Fatal(err)
 	}
