@@ -146,3 +146,28 @@ func StreamPostUpdates(ctx context.Context, input *StreamPostUpdatesInput, send 
 		}
 	}
 }
+
+type CursorGetPostsInput struct {
+	Order  db.SortOrder `query:"order" enum:"asc,desc" default:"desc"`
+	Cursor int64        `query:"cursor" default:"-1"`
+}
+
+type CursorGetPostsOutput struct {
+	Body db.CursorGetPostsResult
+}
+
+func CursorGetPosts(ctx context.Context, input *CursorGetPostsInput) (*CursorGetPostsOutput, error) {
+	userID := currentUser(ctx).ID
+
+	var cursor *int64
+	if input.Cursor != -1 {
+		cursor = new(input.Cursor)
+	}
+
+	out, err := db.CursorGetPosts(ctx, input.Order, cursor, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &CursorGetPostsOutput{Body: out}, nil
+}

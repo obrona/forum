@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"time"
 
@@ -232,5 +233,80 @@ func UpdatePost(ctx context.Context, postID int64, userID int64, content string)
 		TopicID: post.TopicID,
 		Page:    page,
 		Post:    post.Post,
+	}, nil
+}
+
+var CURSOR_POSTS_PER_PAGE = 10
+
+type PostWithTopic struct {
+	Post
+	TopicID      int64  `json:"topic_id"`
+	TopicContent string `json:"topic_content"`
+}
+
+type SortOrder string
+
+const (
+	Asc  SortOrder = "asc"
+	Desc SortOrder = "desc"
+)
+
+type CursorGetPostsResult struct {
+	NextCursor *int64          `json:"next_cursor"`
+	Posts      []PostWithTopic `json:"posts"`
+}
+
+func CursorGetPosts(ctx context.Context, order SortOrder, cursor *int64, userID int64) (CursorGetPostsResult, error) {
+	zero, err := initCheck[CursorGetPostsResult]()
+	if err != nil {
+		return zero, err
+	}
+
+	orderWord, comparison := "DESC", "<"
+	if order == Asc {
+		orderWord, comparison = "ASC", ">"
+	}
+
+	args := []any{userID, CURSOR_POSTS_PER_PAGE + 1}
+	clause := ""
+	if cursor != nil {
+		clause = "AND p.id " + comparison + " $3"
+		args = append(args, *cursor)
+	}
+
+	query := fmt.Sprintf(
+		`
+		SELECT p.id, p.topic_id, t.content AS topic_content, p.content, p.user_id, u.username, p.updated_at
+		FROM posts p
+		JOIN topics t
+		ON p.topic_id = t.id
+		JOIN users u
+		ON p.user_id = u.id
+		WHERE p.user_id = $1 %s
+		ORDER BY p.id %s
+		LIMIT $2
+		`,
+		clause, orderWord,
+	)
+
+	rows, err := pool.Query(ctx, query, args...)
+	if err != nil {
+		return CursorGetPostsResult{}, err
+	}
+
+	postsWithTopic, err := pgx.CollectRows(rows, pgx.RowToStructByName[PostWithTopic])
+	if err != nil {
+		return CursorGetPostsResult{}, err
+	}
+
+	var nextCursor *int64
+	if len(postsWithTopic) > CURSOR_POSTS_PER_PAGE {
+		postsWithTopic = postsWithTopic[:CURSOR_POSTS_PER_PAGE]
+		nextCursor = new(postsWithTopic[len(postsWithTopic)-1].ID)
+	}
+
+	return CursorGetPostsResult{
+		NextCursor: nextCursor,
+		Posts:      postsWithTopic,
 	}, nil
 }

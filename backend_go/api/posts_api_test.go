@@ -46,6 +46,9 @@ func setupPostAPI(t *testing.T) postFixture {
 	}
 	t.Cleanup(func() {
 		ctx := context.Background()
+		if _, err := conn.Exec(ctx, "DELETE FROM comments USING posts WHERE comments.post_id = posts.id AND posts.topic_id = $1", topic.ID); err != nil {
+			t.Error(err)
+		}
 		if _, err := conn.Exec(ctx, "DELETE FROM posts WHERE topic_id = $1", topic.ID); err != nil {
 			t.Error(err)
 		}

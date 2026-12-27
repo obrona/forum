@@ -147,3 +147,52 @@ func TestUpdatePost(t *testing.T) {
 		t.Fatalf("stored post is %+v, want %+v", got, post)
 	}
 }
+
+func TestCursorGetPosts(t *testing.T) {
+	alice, bob := setupUserTest(t)
+	user := createTestUser(t, alice)
+	other := createTestUser(t, bob)
+	topicID := createTestTopic(t)
+	ctx := t.Context()
+
+	var want []Post
+	for range 2 * CURSOR_POSTS_PER_PAGE {
+		created, err := CreatePost(ctx, topicID, user.ID, "hello")
+		if err != nil {
+			t.Fatal(err)
+		}
+		want = append(want, created.Post)
+	}
+	if _, err := CreatePost(ctx, topicID, other.ID, "other user"); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, order := range []SortOrder{Asc, Desc} {
+		if order == Desc {
+			slices.Reverse(want)
+		}
+		var cursor *int64
+		for page := range 2 {
+			got, err := CursorGetPosts(ctx, order, cursor, user.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got.Posts) != CURSOR_POSTS_PER_PAGE {
+				t.Fatalf("%s page %d returned %d posts", order, page+1, len(got.Posts))
+			}
+			for i, post := range got.Posts {
+				expected := want[page*CURSOR_POSTS_PER_PAGE+i]
+				if post.Post != expected || post.TopicID != topicID || post.TopicContent == "" {
+					t.Fatalf("%s page %d got %+v, want %+v in topic %d", order, page+1, post, expected, topicID)
+				}
+			}
+			cursor = got.NextCursor
+			if page == 0 && (cursor == nil || *cursor != want[CURSOR_POSTS_PER_PAGE-1].ID) {
+				t.Fatalf("%s first page should use the last returned ID as cursor", order)
+			}
+			if page == 1 && cursor != nil {
+				t.Fatalf("%s last page returned cursor %d", order, *cursor)
+			}
+		}
+	}
+}

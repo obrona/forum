@@ -49,6 +49,7 @@ func InitAPI() http.Handler {
 		"update": db.Post{},
 		"resync": PostResync{},
 	}, StreamPostUpdates)
+	huma.Get(protected, "/my-posts/cursor", CursorGetPosts)
 
 	huma.Get(protected, "/comments/{post_id}", GetComments)
 	huma.Post(protected, "/comments", CreateComment)

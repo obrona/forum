@@ -30,7 +30,7 @@ async function cursorGetPosts(
   signal: AbortSignal
 ): Promise<CursorReply | null> {
   try {
-    const resp = await api.get<CursorReply>("/my-posts/cursor/", {
+    const resp = await api.get<CursorReply>("/my-posts/cursor", {
       params: { order, cursor: cursor ?? undefined },
       headers: { Authorization: `Bearer ${token}` },
       signal,
