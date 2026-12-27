@@ -148,6 +148,33 @@ func TestUpdatePost(t *testing.T) {
 	}
 }
 
+func TestCursorGetPostsSinglePost(t *testing.T) {
+	alice, _ := setupUserTest(t)
+	user := createTestUser(t, alice)
+	topicID := createTestTopic(t)
+	ctx := t.Context()
+	created, err := CreatePost(ctx, topicID, user.ID, "hello")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first, err := CursorGetPosts(ctx, Desc, nil, user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Posts) != 1 || first.Posts[0].Post != created.Post || first.NextCursor != nil {
+		t.Fatalf("expected just post %d and no next cursor, got %+v", created.Post.ID, first)
+	}
+
+	after, err := CursorGetPosts(ctx, Desc, &created.Post.ID, user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after.Posts) != 0 || after.NextCursor != nil {
+		t.Fatalf("expected an empty page after the only post, got %+v", after)
+	}
+}
+
 func TestCursorGetPosts(t *testing.T) {
 	alice, bob := setupUserTest(t)
 	user := createTestUser(t, alice)

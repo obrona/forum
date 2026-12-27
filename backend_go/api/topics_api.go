@@ -12,7 +12,7 @@ type GetAllTopicsOutput struct {
 func GetAllTopics(ctx context.Context, _ *struct{}) (*GetAllTopicsOutput, error) {
 	topics, err := db.GetAllTopics(ctx)
 	if err != nil {
-		return nil, databaseError(err)
+		return nil, err
 	}
 
 	return &GetAllTopicsOutput{Body: topics}, nil

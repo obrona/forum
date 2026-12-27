@@ -126,6 +126,46 @@ func TestGetPosts(t *testing.T) {
 	}
 }
 
+func TestCursorGetPosts(t *testing.T) {
+	f := setupPostAPI(t)
+	const path = "/my-posts/cursor"
+	userRequest(t, f.handler, "GET", path, "", nil, http.StatusUnauthorized)
+	userRequest(t, f.handler, "GET", path+"?order=invalid", f.token, nil, http.StatusUnprocessableEntity)
+
+	ids := []int64{f.post.ID}
+	for range db.CURSOR_POSTS_PER_PAGE {
+		created, err := db.CreatePost(t.Context(), f.topic.ID, f.post.UserID, "more")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, created.Post.ID)
+	}
+
+	get := func(query string) db.CursorGetPostsResult {
+		t.Helper()
+		data := userRequest(t, f.handler, "GET", path+query, f.token, nil, http.StatusOK)
+		var page db.CursorGetPostsResult
+		if err := json.Unmarshal(data, &page); err != nil {
+			t.Fatal(err)
+		}
+		return page
+	}
+
+	first := get("")
+	if len(first.Posts) != db.CURSOR_POSTS_PER_PAGE || first.Posts[0].ID != ids[len(ids)-1] ||
+		first.NextCursor == nil || *first.NextCursor != ids[1] {
+		t.Fatalf("unexpected newest-first page: %+v", first)
+	}
+	last := get(fmt.Sprintf("?cursor=%d", *first.NextCursor))
+	if len(last.Posts) != 1 || last.Posts[0].ID != f.post.ID || last.NextCursor != nil {
+		t.Fatalf("unexpected last page: %+v", last)
+	}
+	oldest := get("?order=asc")
+	if len(oldest.Posts) == 0 || oldest.Posts[0].ID != f.post.ID || oldest.Posts[0].TopicContent != f.topic.Content {
+		t.Fatalf("unexpected oldest-first page: %+v", oldest)
+	}
+}
+
 func TestGetPost(t *testing.T) {
 	f := setupPostAPI(t)
 	path := fmt.Sprintf("/post/%d", f.post.ID)

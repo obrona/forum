@@ -29,7 +29,7 @@ func GetPosts(ctx context.Context, input *GetPostsInput) (*GetPostsOutput, error
 
 	res, err := db.GetPosts(ctx, input.TopicID, page)
 	if err != nil {
-		return nil, databaseError(err)
+		return nil, err
 	}
 
 	return &GetPostsOutput{Body: res}, nil
@@ -48,7 +48,7 @@ func GetPost(ctx context.Context, input *GetPostInput) (*GetPostOutput, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, huma.Error404NotFound("Post not found")
 	} else if err != nil {
-		return nil, databaseError(err)
+		return nil, err
 	}
 
 	return &GetPostOutput{Body: res}, nil
@@ -70,7 +70,7 @@ func CreatePost(ctx context.Context, input *CreatePostInput) (*CreatePostOutput,
 
 	out, err := db.CreatePost(ctx, input.Body.TopicID, userID, input.Body.Content)
 	if err != nil {
-		return nil, databaseError(err)
+		return nil, err
 	}
 
 	key := pubsub.PostsPubSubKey(out.TopicID, out.Page)
@@ -97,7 +97,7 @@ func UpdatePost(ctx context.Context, input *UpdatePostInput) (*UpdatePostOutput,
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, huma.Error404NotFound("Post not found")
 	} else if err != nil {
-		return nil, databaseError(err)
+		return nil, err
 	}
 
 	key := pubsub.PostsPubSubKey(out.TopicID, out.Page)

@@ -194,7 +194,8 @@ func TestDatabaseErrors(t *testing.T) {
 		if err := json.Unmarshal(data, &response); err != nil {
 			t.Fatal(err)
 		}
-		if response["detail"] != "Internal Server Error" || response["errors"] != nil || response["token"] != nil {
+		errors, _ := response["errors"].([]any)
+		if response["detail"] != "unexpected error occurred" || len(errors) == 0 || response["token"] != nil {
 			t.Errorf("%s returned unexpected error body: %s", tc.path, data)
 		}
 	}

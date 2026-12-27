@@ -36,7 +36,7 @@ func GetComments(ctx context.Context, input *GetCommentsInput) (*GetCommentsOutp
 
 	res, err := db.GetComments(ctx, input.PostID, parentID, page)
 	if err != nil {
-		return nil, databaseError(err)
+		return nil, err
 	}
 
 	return &GetCommentsOutput{Body: res}, nil
@@ -62,7 +62,7 @@ func CreateComment(ctx context.Context, input *CreateCommentInput) (*CreateComme
 		if errors.As(err, &pgErr) && pgErr.Code == pgerrcode.ForeignKeyViolation {
 			return nil, huma.Error404NotFound("Post or parent comment not found")
 		}
-		return nil, databaseError(err)
+		return nil, err
 	}
 
 	pubsub.CommentsPubSub.Publish(
@@ -90,7 +90,7 @@ func UpdateComment(ctx context.Context, input *UpdateCommentInput) (*UpdateComme
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, huma.Error404NotFound("Comment not found")
 	} else if err != nil {
-		return nil, databaseError(err)
+		return nil, err
 	}
 
 	pubsub.CommentsPubSub.Publish(

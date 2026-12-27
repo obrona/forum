@@ -56,7 +56,7 @@ func SignUp(ctx context.Context, input *SignUpInput) (*UserOutput, error) {
 		return nil, huma.Error409Conflict("Username or email already taken")
 	}
 	if err != nil {
-		return nil, databaseError(err)
+		return nil, err
 	}
 
 	return userResponse(user.ID, user.Username, user.Email)
@@ -75,7 +75,7 @@ func Login(ctx context.Context, input *LoginInput) (*UserOutput, error) {
 		return nil, huma.Error401Unauthorized("Invalid username or password")
 	}
 	if err != nil {
-		return nil, databaseError(err)
+		return nil, err
 	}
 
 	return userResponse(user.ID, user.Username, user.Email)
@@ -126,7 +126,7 @@ func UpdateLoginInfo(ctx context.Context, input *UpdateLoginInfoInput) (*UserOut
 		return nil, huma.Error404NotFound("User not found")
 	}
 	if err != nil {
-		return nil, databaseError(err)
+		return nil, err
 	}
 
 	return userResponse(id, user.Username, user.Email)

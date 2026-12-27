@@ -1,7 +1,6 @@
 package api
 
 import (
-	"log"
 	"net/http"
 
 	"backend_go/db"
@@ -72,9 +71,4 @@ func InitAPI() http.Handler {
 	}, StreamCommentPostUpdates)
 
 	return router
-}
-
-func databaseError(err error) error {
-	log.Printf("database error: %v", err)
-	return huma.Error500InternalServerError("Internal Server Error")
 }
